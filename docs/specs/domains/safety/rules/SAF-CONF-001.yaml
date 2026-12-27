@@ -1,0 +1,54 @@
+id: SAF-CONF-001
+domain: safety
+title: Path confinement rejects symlink escapes
+status: validated
+rev: 3
+validated_hash: caa6541d
+glossary_hash: 8f07db08
+statement: bolis resolves the repository root to its canonical path. Before bolis reads or writes the default configuration file, docs_dir, any document, any watched source or any reference target, bolis resolves the existing path ancestors. bolis rejects any path or symlink that escapes the repository root. An explicit CLI --config path is exempt from repository root confinement because the user supplies it directly. bolis never loops infinitely on cyclic symlinks. bolis never reads or includes an escaping symlink in a hash or skeleton output.
+terms:
+  - Repository root
+  - Path confinement
+  - Escaping symlink
+invariants:
+  - id: SAF-CONF-001.I1
+    text: Path confinement resolves the repository root and existing path ancestors before any repository file read or write.
+  - id: SAF-CONF-001.I2
+    text: Path confinement rejects an escaping symlink that resolves outside the repository root.
+  - id: SAF-CONF-001.I3
+    text: Symlink resolution terminates on cyclic symlinks and never loops infinitely.
+  - id: SAF-CONF-001.I4
+    text: An escaping symlink never contributes content to a code hash or skeleton output.
+  - id: SAF-CONF-001.I5
+    text: An explicit CLI --config path is exempt from repository root confinement. Default .bolis.yml, docs_dir, documents, watched files and reference targets remain confined inside the repository root.
+scenarios:
+  - id: SAF-CONF-001.S1
+    given: A watched directory contains a symlink to /etc/passwd or to a parent directory outside the repository.
+    when: bolis computes a code hash or skeleton output.
+    then: bolis rejects the symlink and never reads or includes the target (C-13).
+  - id: SAF-CONF-001.S2
+    given: A watched directory contains a cyclic symlink.
+    when: bolis traverses the directory.
+    then: bolis stops traversal without an infinite loop.
+  - id: SAF-CONF-001.S3
+    given: A document path resolves through a symlink to a file outside the repository root.
+    when: bolis runs stamp.
+    then: bolis rejects the write with an error and exits with code 2.
+  - id: SAF-CONF-001.S4
+    given: A user passes --config /tmp/custom.yml outside the repository root.
+    when: bolis reads the configuration.
+    then: bolis reads /tmp/custom.yml and keeps repository path confinement active for all repository paths.
+errors:
+  - id: SAF-CONF-001.E1
+    when: A repository path resolves through a symlink to a location outside the repository root.
+    response: bolis rejects the path, never reads or writes the target, and reports an error.
+  - id: SAF-CONF-001.E2
+    when: A Markdown reference target resolves outside the repository root.
+    response: bolis never reads the target and reports a broken_ref error with exit code 1.
+links:
+  - type: relates_to
+    target: HSH-PATH-001
+  - type: relates_to
+    target: CLI-FLAG-001
+  - type: relates_to
+    target: REF-REPORT-001

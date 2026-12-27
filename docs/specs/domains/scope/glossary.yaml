@@ -1,0 +1,11 @@
+domain: scope
+terms:
+- term: Bolis
+  definition: The deterministic, language-agnostic command-line tool that keeps discovery documents synchronized
+    with the repository.
+- term: Freshness enforcement
+  definition: The bolis function that detects watched code changes that lack a document review. The code
+    hash and git blame provide the delta since the last sync.
+- term: Structural skeleton
+  definition: A compact list of public declarations that Tree-sitter extracts from source files. A structural
+    skeleton omits function bodies.

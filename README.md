@@ -1,1 +1,69 @@
 # bolis
+
+`bolis` is a deterministic, language-agnostic command-line tool implemented in Rust. It keeps lightweight discovery documents in `docs/project` synchronized with repository structure and public code surfaces. It provides freshness enforcement and a structural skeleton. It is not a business specification engine, traceability engine, API documentation generator or vector index.
+
+## Development with Docker
+
+Rust is not required on the host. All builds, tests and checks run in Docker with shared Cargo caches in `.docker-cache/`.
+
+```bash
+# Build the release binary in the shared target cache.
+make build
+
+# Run the test suite.
+make test
+
+# Check formatting and lints.
+make fmt
+make clippy
+
+# Run bolis through Docker.
+./scripts/bolis --help
+./scripts/bolis check --format json
+```
+
+The shared folders are:
+
+- `.docker-cache/cargo` for the Cargo registry and downloaded crates.
+- `.docker-cache/target` for compiled build artifacts.
+
+Both folders are ignored by Git and persist between Docker runs.
+
+## Build and run the container image
+
+```bash
+docker compose build bolis
+docker compose run --rm bolis --help
+docker compose run --rm bolis check --format json
+```
+
+The runtime image contains the compiled `bolis` binary and Git. The build stage contains the Rust toolchain and the C parsers required by Tree-sitter.
+
+## Commands
+
+```text
+bolis init [--force]
+bolis check [DOCUMENT...] [--format text|md|json]
+bolis diff [DOCUMENT...] [--full-diff] [--max-lines N] [--format text|md|json]
+bolis skeleton <FILE|DIR|GLOB>... [--paths-only] [--no-ignore] [--max-lines N] [--format text|md|json]
+bolis stamp <DOCUMENT>... [--require-reason-if-unedited] [--reason TEXT] [--format text|md|json]
+bolis skill [--install] [--path DIR] [--force]
+```
+
+Global flags are `--root <dir>`, `--config <path>` and `--format <text|md|json>`.
+
+Exit codes:
+
+- `0` success.
+- `1` validation failure such as stale, uninitialized, empty_watch, invalid_frontmatter, broken references, an unchanged body without a required reason or an empty skeleton match.
+- `2` usage error, invalid configuration, path confinement escape, resource bound abort or I/O failure.
+
+## Agent skill
+
+Run `bolis skill` to print the embedded agent skill. Run `bolis skill --install` to install it to `.claude/skills/bolis/SKILL.md`, or pass `--path DIR` to choose another skills directory. An existing file is skipped unless `--force` is passed.
+
+## Dependency automation
+
+`.github/dependabot.yml` updates Cargo, Docker and GitHub Actions dependencies. Version updates use a 3-day cooldown after release; Dependabot security (CVE) updates bypass the cooldown automatically.
+
+Pull request CI runs formatting, Clippy, tests and a Docker image build. Dependabot pull requests are approved and squash-merged automatically after CI succeeds. The auto-tag workflow creates the `v<version>` tag from `Cargo.toml` on `main` when the tag does not exist yet.

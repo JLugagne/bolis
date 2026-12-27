@@ -1,0 +1,39 @@
+id: CLI-FLAG-001
+domain: cli
+title: Global flags control repository root, config path and output format
+status: validated
+rev: 3
+validated_hash: 61d62002
+glossary_hash: deb9f63c
+statement: bolis accepts the global flags --root, --config and --format. --root sets the repository root. Without --root, bolis finds the nearest parent directory with .git or .bolis.yml and falls back to the current working directory. --config sets an explicit configuration file path and accepts readable paths outside the repository root. Without --config, bolis uses .bolis.yml at the repository root. --format selects the output format text, md or json, and the default is text. Every subcommand supports --format json and emits valid JSON without raw line truncation.
+terms:
+  - Output format
+invariants:
+  - id: CLI-FLAG-001.I1
+    text: The default repository root is the nearest parent directory with .git or .bolis.yml, or the current working directory.
+  - id: CLI-FLAG-001.I2
+    text: The default configuration file is .bolis.yml at the repository root. An explicit --config path is exempt from repository root confinement.
+  - id: CLI-FLAG-001.I3
+    text: The output format is one of text, md or json. The default output format is text. JSON output is always valid JSON.
+scenarios:
+  - id: CLI-FLAG-001.S1
+    given: A user runs bolis from a subdirectory of a Git repository.
+    when: bolis starts without --root.
+    then: bolis detects the repository root at the nearest parent with .git or .bolis.yml.
+  - id: CLI-FLAG-001.S2
+    given: A user passes --config /tmp/custom.yml.
+    when: bolis reads the configuration.
+    then: bolis uses /tmp/custom.yml instead of the default configuration file.
+  - id: CLI-FLAG-001.S3
+    given: A user passes --format json.
+    when: bolis check completes.
+    then: bolis prints valid JSON output.
+errors:
+  - id: CLI-FLAG-001.E1
+    when: A user passes an unknown flag or an unsupported output format.
+    response: bolis prints a usage error and exits with code 2.
+links:
+  - type: relates_to
+    target: CLI-EXIT-001
+  - type: relates_to
+    target: SAF-CONF-001

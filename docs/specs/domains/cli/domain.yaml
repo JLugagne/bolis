@@ -1,0 +1,10 @@
+domain: cli
+prefix: CLI
+title: CLI contract
+description: The command-line interface of bolis. The domain fixes flags, exit codes, output shapes and
+  subcommand behavior.
+depends_on:
+  - config
+  - hashing
+  - references
+  - safety

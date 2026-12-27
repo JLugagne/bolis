@@ -1,0 +1,41 @@
+id: CFG-DOC-002
+domain: config
+title: Markdown files without watches skip code hash checks but keep reference checks
+status: validated
+rev: 3
+validated_hash: fa623b0f
+glossary_hash: 9e75579b
+statement: A Markdown file under docs_dir without a watches key is an unmanaged document. bolis ignores the file for code hash checks and reports status unmanaged when frontmatter is absent or valid. bolis still rejects malformed document frontmatter in that file with status invalid_frontmatter. The path reference check still applies to every Markdown file under docs_dir.
+terms:
+  - Document frontmatter
+  - Unmanaged document
+  - Code hash
+invariants:
+  - id: CFG-DOC-002.I1
+    text: An unmanaged document under docs_dir has no code hash check and reports status unmanaged when frontmatter is absent or valid.
+  - id: CFG-DOC-002.I2
+    text: Malformed document frontmatter is always an error with status invalid_frontmatter, even without a watches key.
+  - id: CFG-DOC-002.I3
+    text: The path reference check covers all Markdown files under docs_dir when check_references is true.
+scenarios:
+  - id: CFG-DOC-002.S1
+    given: docs_dir contains README.md with valid frontmatter and no watches key.
+    when: bolis runs check.
+    then: bolis skips code hash checks for README.md and reports status unmanaged.
+  - id: CFG-DOC-002.S2
+    given: docs_dir contains NOTES.md with malformed document frontmatter and no watches key.
+    when: bolis runs check.
+    then: bolis reports status invalid_frontmatter and exits with code 1.
+  - id: CFG-DOC-002.S3
+    given: docs_dir contains README.md with a backtick reference to a deleted file.
+    when: bolis runs check.
+    then: bolis reports status unmanaged with a non-empty broken_refs array and exits with code 1.
+errors:
+  - id: CFG-DOC-002.E1
+    when: A Markdown file under docs_dir has malformed document frontmatter.
+    response: bolis reports status invalid_frontmatter and exits with code 1.
+links:
+  - type: relates_to
+    target: REF-REPORT-001
+  - type: relates_to
+    target: CLI-CHECK-001

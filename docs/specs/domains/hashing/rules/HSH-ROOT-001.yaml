@@ -1,0 +1,32 @@
+id: HSH-ROOT-001
+domain: hashing
+title: Merkle root computation is canonical and path-bound
+status: validated
+rev: 2
+validated_hash: 2f5fe21b
+glossary_hash: d9f76126
+statement: 'bolis computes the code hash from the sorted leaf hashes of a document. The root input contains the ASCII text bolis-v1, a NUL byte, the hash mode, a NUL byte, the relative path, a NUL byte, the lowercase hexadecimal leaf hash and a newline for each leaf. The code hash is the SHA-256 digest of this input. bolis encodes the digest as sha256: followed by 64 lowercase hexadecimal characters.'
+terms:
+  - Leaf hash
+  - Code hash
+invariants:
+  - id: HSH-ROOT-001.I1
+    text: The root input follows the order bolis-v1, NUL, hash mode, NUL, then one record of relative path, NUL, lowercase hex leaf hash and newline per leaf.
+  - id: HSH-ROOT-001.I2
+    text: 'bolis encodes the final digest as sha256: followed by 64 lowercase hexadecimal characters.'
+  - id: HSH-ROOT-001.I3
+    text: The root binds the hash mode and every relative path to its leaf hash.
+scenarios:
+  - id: HSH-ROOT-001.S1
+    given: Two repositories have the same watched files and leaf hashes in different file system order.
+    when: bolis computes the code hash.
+    then: the code hash is identical.
+  - id: HSH-ROOT-001.S2
+    given: A document changes its hash mode from surface to raw with identical file content.
+    when: bolis computes the code hash.
+    then: the code hash changes because the mode is part of the root input.
+links:
+  - type: relates_to
+    target: HSH-DET-001
+  - type: relates_to
+    target: ADR-0001

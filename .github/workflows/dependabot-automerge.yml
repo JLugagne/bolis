@@ -1,0 +1,65 @@
+name: Dependabot auto-merge
+
+on:
+  workflow_run:
+    workflows:
+      - CI
+    types:
+      - completed
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+jobs:
+  auto-merge:
+    if: >
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Merge Dependabot pull requests after CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          numbers=$(gh api "repos/${REPOSITORY}/actions/runs/${RUN_ID}/pull_requests" --jq '.[].number')
+          merged=false
+          for number in $numbers; do
+            author=$(gh api "repos/${REPOSITORY}/pulls/${number}" --jq '.user.login')
+            head_ref=$(gh api "repos/${REPOSITORY}/pulls/${number}" --jq '.head.ref')
+            head_sha=$(gh api "repos/${REPOSITORY}/pulls/${number}" --jq '.head.sha')
+            base_ref=$(gh api "repos/${REPOSITORY}/pulls/${number}" --jq '.base.ref')
+            draft=$(gh api "repos/${REPOSITORY}/pulls/${number}" --jq '.draft')
+            state=$(gh api "repos/${REPOSITORY}/pulls/${number}" --jq '.state')
+
+            if [ "$author" != "dependabot[bot]" ]; then
+              continue
+            fi
+            case "$head_ref" in
+              dependabot/*) ;;
+              *) continue ;;
+            esac
+            if [ "$base_ref" != "main" ]; then
+              continue
+            fi
+            if [ "$state" != "open" ] || [ "$draft" = "true" ]; then
+              continue
+            fi
+            if [ "$head_sha" != "$HEAD_SHA" ]; then
+              continue
+            fi
+
+            gh pr review --approve "$number" --repo "$REPOSITORY" || true
+            gh pr merge --squash --delete-branch "$number" --repo "$REPOSITORY"
+            merged=true
+          done
+          if [ "$merged" = "true" ]; then
+            # Pushes created with GITHUB_TOKEN do not trigger push workflows.
+            gh workflow run auto-tag.yml --ref main --repo "$REPOSITORY"
+          fi

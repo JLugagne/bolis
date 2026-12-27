@@ -1,0 +1,19 @@
+id: INB-0016
+kind: change_request
+target:
+  - HSH-RAW-001
+status: resolved
+blocking: false
+opened_by: agent
+assigned_to: human
+title: Reopen HSH-RAW-001 for review
+thread:
+  - by: agent
+    at: "2026-12-27T13:18:25Z"
+    text: The current semantic and glossary hashes differ from the recorded hashes.
+  - by: human
+    at: "2026-12-27T13:21:14Z"
+    text: Rule validated.
+resolution:
+  action: rule_updated
+  ref: HSH-RAW-001

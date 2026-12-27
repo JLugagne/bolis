@@ -1,0 +1,38 @@
+id: HSH-RAW-001
+domain: hashing
+title: Raw mode hashes normalized file content
+status: validated
+rev: 3
+validated_hash: 2a47c82e
+glossary_hash: cc23fafe
+statement: Raw mode hashes the full content of each watched file. A file is a binary file when its first 8192 bytes contain a NUL byte or when its bytes are not valid UTF-8. For a non-binary UTF-8 text file, bolis normalizes CRLF to LF before hashing. For a binary file, bolis hashes the raw bytes unchanged. The leaf payload is the ASCII text raw, a NUL byte, the relative path, a NUL byte and the normalized bytes. The leaf hash is the SHA-256 digest of the leaf payload.
+terms:
+  - Raw mode
+  - Binary file
+  - Leaf hash
+  - Code hash
+invariants:
+  - id: HSH-RAW-001.I1
+    text: A file is binary when the first 8192 bytes contain a NUL byte or when the file is not valid UTF-8.
+  - id: HSH-RAW-001.I2
+    text: Raw mode normalizes CRLF to LF for non-binary UTF-8 text files and keeps raw bytes for binary files.
+  - id: HSH-RAW-001.I3
+    text: The leaf payload is raw, NUL, relative path, NUL, normalized bytes. The leaf hash is the SHA-256 digest of the leaf payload.
+scenarios:
+  - id: HSH-RAW-001.S1
+    given: A raw-mode text file changes from LF line endings to CRLF line endings.
+    when: bolis runs check.
+    then: the code hash stays the same.
+  - id: HSH-RAW-001.S2
+    given: A raw-mode text file changes one character in the body.
+    when: bolis runs check.
+    then: the code hash changes and bolis check exits with code 1.
+  - id: HSH-RAW-001.S3
+    given: A raw-mode file contains a NUL byte in the first 8192 bytes and a CRLF sequence.
+    when: bolis computes the leaf hash.
+    then: bolis hashes the exact raw bytes without CRLF normalization.
+links:
+  - type: relates_to
+    target: HSH-ROOT-001
+  - type: relates_to
+    target: ADR-0001

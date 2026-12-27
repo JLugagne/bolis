@@ -1,0 +1,50 @@
+id: CFG-DOC-001
+domain: config
+title: Managed document frontmatter follows the field schema
+status: validated
+rev: 3
+validated_hash: 890ef777
+glossary_hash: 25694d87
+statement: 'Each managed document under docs_dir starts with a document frontmatter block between --- lines at byte offset 0. The document frontmatter is compatible with fmpath. watches is a required non-empty list of repository-relative glob patterns with / separators. Glob patterns support *, ?, character classes and ** for zero or more path segments. watches never contains .. segments or absolute paths. ignore is an optional list of document-scoped ignore patterns. hash_mode is an optional enum of surface, raw or paths. code_hash is an optional string in the form sha256: followed by 64 lowercase hexadecimal characters. A missing or empty code_hash makes the document uninitialized. A non-empty code_hash that does not match the required format makes the document invalid_frontmatter.'
+terms:
+  - Configuration file
+  - Document frontmatter
+  - Managed document
+  - fmpath
+invariants:
+  - id: CFG-DOC-001.I1
+    text: A managed document has a non-empty watches list. Each watch is a repository-relative glob pattern with / separators where ** matches zero or more path segments.
+  - id: CFG-DOC-001.I2
+    text: A watch never contains a .. segment or an absolute path.
+  - id: CFG-DOC-001.I3
+    text: When hash_mode is absent, bolis uses default_hash_mode from the configuration file.
+  - id: CFG-DOC-001.I4
+    text: 'A non-empty code_hash must match sha256: followed by 64 lowercase hexadecimal characters. A malformed non-empty code_hash yields invalid_frontmatter.'
+scenarios:
+  - id: CFG-DOC-001.S1
+    given: A managed document has valid frontmatter without a code_hash key.
+    when: bolis runs check.
+    then: bolis reports status uninitialized and exits with code 1.
+  - id: CFG-DOC-001.S2
+    given: A document has a watch pattern ../outside/**.
+    when: bolis runs check.
+    then: bolis reports status invalid_frontmatter and exits with code 1.
+  - id: CFG-DOC-001.S3
+    given: A managed document has valid frontmatter with hash_mode absent.
+    when: bolis runs check.
+    then: bolis uses the configured default hash mode for the document.
+  - id: CFG-DOC-001.S4
+    given: A managed document sets code_hash to md5:1234.
+    when: bolis runs check.
+    then: bolis reports status invalid_frontmatter and exits with code 1.
+errors:
+  - id: CFG-DOC-001.E1
+    when: A managed document has malformed document frontmatter, a malformed code_hash or a watch with an absolute path or a .. segment.
+    response: bolis reports status invalid_frontmatter and exits with code 1.
+links:
+  - type: relates_to
+    target: CFG-DOC-002
+  - type: relates_to
+    target: HSH-ROOT-001
+  - type: relates_to
+    target: ADR-0002

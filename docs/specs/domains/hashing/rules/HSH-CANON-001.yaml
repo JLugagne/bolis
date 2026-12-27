@@ -1,0 +1,36 @@
+id: HSH-CANON-001
+domain: hashing
+title: Surface canonicalization produces deterministic leaf payloads
+status: validated
+rev: 3
+validated_hash: 7a5779cb
+glossary_hash: d9f76126
+statement: bolis canonicalizes each extracted surface before hashing. bolis emits one normalized single line for each top-level extracted declaration in source declaration order. Within each declaration, bolis strips comment nodes, replaces internal line breaks with single spaces, joins struct, interface, enum, trait and class block members with semicolon-space separators, removes trailing commas before closing delimiters, collapses runs of spaces and tabs to one space and trims edges. bolis joins the declaration lines with LF and drops blank lines. The leaf payload is the ASCII text surface, a NUL byte, the relative path, a NUL byte and the canonical surface UTF-8 bytes. The leaf hash is the SHA-256 digest of the leaf payload.
+terms:
+  - Leaf hash
+  - Code hash
+invariants:
+  - id: HSH-CANON-001.I1
+    text: Each top-level extracted declaration serializes to one normalized single line with comments removed, internal line breaks collapsed to single spaces, block members joined by '; ' and trailing commas removed before closing delimiters.
+  - id: HSH-CANON-001.I2
+    text: bolis keeps source declaration order within each file in check and in skeleton, joins declaration lines with LF and drops blank lines.
+  - id: HSH-CANON-001.I3
+    text: The leaf payload is surface, NUL, relative path, NUL, canonical surface UTF-8. The leaf hash is the SHA-256 digest of the leaf payload.
+scenarios:
+  - id: HSH-CANON-001.S1
+    given: A surface-watched file has reformatted whitespace, wrapped multi-line signatures or CRLF versus LF line endings.
+    when: bolis runs check.
+    then: the code hash stays the same and bolis check exits with code 0 (C-02).
+  - id: HSH-CANON-001.S2
+    given: Two files have the same declarations in different source order.
+    when: bolis computes each leaf hash.
+    then: bolis preserves each file source order and the leaf hashes differ.
+  - id: HSH-CANON-001.S3
+    given: A Go struct declaration spans five lines with inline comments and struct tags.
+    when: bolis extracts and canonicalizes the surface.
+    then: bolis emits one canonical line with fields separated by '; ' and comments removed.
+links:
+  - type: relates_to
+    target: HSH-ROOT-001
+  - type: relates_to
+    target: ADR-0001

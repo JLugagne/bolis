@@ -1,0 +1,51 @@
+id: REF-EXTRACT-001
+domain: references
+title: Reference extraction reports paths without false positives
+status: validated
+rev: 3
+validated_hash: 0f4ec8ba
+glossary_hash: b88393c3
+statement: 'The path reference check runs when check_references is true. bolis skips frontmatter and fenced code blocks while it preserves 1-based file line numbers. bolis checks each relative Markdown link [label](target) and image ![alt](target) whose target has no RFC 3986 URI scheme and no # prefix. bolis strips optional link titles, angle brackets, ?query and #anchor suffixes, then resolves the target relative to the document directory. bolis checks an inline backtick span only when the token looks like a repository path: it contains /, has no whitespace, does not start with /, a URI scheme or -, and contains no template placeholders <...>, {...}, *, $ or .... After stripping an optional :line or :line-line suffix, a backtick token is a candidate only when it starts with ./, its first segment matches an existing top-level repository entry, or its final segment has a file extension. bolis resolves backtick candidates relative to the repository root after stripping any leading ./. Both files and directories are valid targets.'
+terms:
+  - Backtick span
+  - Relative Markdown link
+  - Path reference check
+invariants:
+  - id: REF-EXTRACT-001.I1
+    text: bolis skips YAML frontmatter and fenced code blocks before reference extraction and preserves exact 1-based line numbers.
+  - id: REF-EXTRACT-001.I2
+    text: 'bolis checks Markdown links and images, skips RFC 3986 URI schemes and # anchors, strips titles, angle brackets, ?query and #anchor, and resolves targets relative to the document directory.'
+  - id: REF-EXTRACT-001.I3
+    text: A backtick span is excluded when it has no /, contains whitespace, starts with /, a URI scheme or -, or contains <...>, {...}, *, $ or ....
+  - id: REF-EXTRACT-001.I4
+    text: After stripping an optional :line or :line-line suffix, a backtick span is checked only when it starts with ./, its first segment matches an existing top-level repository entry or its final segment has a file extension.
+    verify:
+      - test
+  - id: REF-EXTRACT-001.I5
+    text: bolis resolves backtick candidates relative to the repository root after stripping any leading ./. Existing files and directories both satisfy the check.
+scenarios:
+  - id: REF-EXTRACT-001.S1
+    given: A document contains backtick tokens for a URL, an HTTP route /api/v1/users, a standard package net/http, a CLI flag --foo/bar and the placeholder internal/<ctx>/app.
+    when: bolis runs check.
+    then: bolis does not report a broken_ref error for these tokens (C-08).
+  - id: REF-EXTRACT-001.S2
+    given: A document contains a fenced code block with a deleted path.
+    when: bolis runs check.
+    then: bolis ignores the fenced code block and reports no broken_ref error.
+  - id: REF-EXTRACT-001.S3
+    given: A document contains the backtick token cmd/app/main.go:42.
+    when: bolis runs check.
+    then: bolis removes :42 and verifies cmd/app/main.go relative to the repository root.
+  - id: REF-EXTRACT-001.S4
+    given: A document contains the Markdown link [api](internal/api/server.go#handler "API").
+    when: bolis runs check.
+    then: 'bolis removes the title and #handler and verifies internal/api/server.go relative to the document directory.'
+  - id: REF-EXTRACT-001.S5
+    given: A document contains the backtick token docs/project/ for an existing directory.
+    when: bolis runs check.
+    then: bolis accepts the existing directory without a broken_ref error.
+links:
+  - type: relates_to
+    target: REF-REPORT-001
+  - type: relates_to
+    target: SAF-CONF-001

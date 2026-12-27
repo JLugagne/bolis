@@ -1,0 +1,22 @@
+services:
+  builder:
+    build:
+      context: .
+      target: builder
+    working_dir: /workspace
+    environment:
+      CARGO_HOME: /cache/cargo
+      CARGO_TARGET_DIR: /cache/target
+    volumes:
+      - .:/workspace
+      - ./.docker-cache/cargo:/cache/cargo
+      - ./.docker-cache/target:/cache/target
+
+  bolis:
+    build:
+      context: .
+      target: runtime
+    working_dir: /workspace
+    volumes:
+      - .:/workspace
+    entrypoint: ["bolis"]

@@ -1,0 +1,52 @@
+id: SAF-RES-001
+domain: safety
+title: Resource bounds limit file size, traversal depth and watched file count
+status: validated
+rev: 3
+validated_hash: 900b4c78
+glossary_hash: e80b28d5
+statement: bolis enforces resource bounds on file size, directory traversal depth and watched file count. In surface and raw modes, bolis skips each file larger than max_file_bytes and emits a non-fatal warning without full file load. In paths mode, bolis never reads file content and does not skip paths by max_file_bytes. The default max_file_bytes value is 1048576 bytes. The default max_depth value is 64. The default max_watched_files value per document is 50000. When traversal exceeds max_depth or a document exceeds max_watched_files, bolis aborts with a resource bound error and exits with code 2. bolis never hashes a partial file set.
+terms:
+  - Resource bound
+invariants:
+  - id: SAF-RES-001.I1
+    text: In surface and raw modes, bolis skips a file larger than max_file_bytes with a non-fatal warning and never loads the full file into memory.
+  - id: SAF-RES-001.I2
+    text: In paths mode, bolis never reads file content and does not apply max_file_bytes.
+  - id: SAF-RES-001.I3
+    text: The default max_depth value is 64 and the default max_watched_files value per document is 50000. Both limits are configurable in .bolis.yml.
+  - id: SAF-RES-001.I4
+    text: Exceeding max_depth or max_watched_files aborts with exit code 2. bolis never computes a hash from a truncated traversal.
+  - id: SAF-RES-001.I5
+    text: When oversized skips leave zero matched files for a document, bolis reports empty_watch.
+scenarios:
+  - id: SAF-RES-001.S1
+    given: A watched file in surface mode is larger than max_file_bytes.
+    when: bolis computes the code hash.
+    then: bolis skips the file and emits a non-fatal warning without an out-of-memory failure.
+  - id: SAF-RES-001.S2
+    given: A watched directory tree is deeper than max_depth.
+    when: bolis traverses the tree.
+    then: bolis aborts traversal with a resource bound diagnostic and exits with code 2.
+  - id: SAF-RES-001.S3
+    given: A document watches more files than max_watched_files.
+    when: bolis collects watched files.
+    then: bolis aborts collection with a resource bound diagnostic, exits with code 2 and never emits a partial hash.
+  - id: SAF-RES-001.S4
+    given: A document uses paths mode and watches a file larger than max_file_bytes.
+    when: bolis computes the code hash.
+    then: bolis includes the file path without a file read.
+errors:
+  - id: SAF-RES-001.E1
+    when: A file exceeds max_file_bytes in surface or raw mode.
+    response: bolis skips the file and emits a non-fatal warning.
+  - id: SAF-RES-001.E2
+    when: Directory traversal exceeds max_depth or matched files exceed max_watched_files.
+    response: bolis aborts with a resource bound error and exits with code 2.
+links:
+  - type: relates_to
+    target: HSH-SURF-001
+  - type: relates_to
+    target: HSH-DET-001
+  - type: relates_to
+    target: CFG-CONF-001

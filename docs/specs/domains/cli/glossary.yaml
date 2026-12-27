@@ -1,0 +1,23 @@
+domain: cli
+terms:
+- term: Global flag
+  definition: A command-line option that applies to every bolis subcommand. The global flags are --root,
+    --config and --format.
+- term: Exit code
+  definition: The numeric process status that bolis returns. Zero is success, one is a validation failure,
+    and two is a usage, configuration or system failure.
+- term: Output format
+  definition: The selected presentation of command output. The values are text, md and json, and the default
+    is text.
+- term: Stale document
+  definition: A managed document whose stored code hash differs from the recomputed code hash.
+- term: Uninitialized document
+  definition: A managed document whose code_hash key is missing or empty.
+- term: Unmanaged document
+  definition: A Markdown file under docs_dir that has no watches key. bolis skips code hash checks on an
+    unmanaged document and still checks frontmatter syntax and path references.
+- term: Base commit
+  definition: The Git commit that last modified the code_hash line in a document. bolis diff uses the
+    base commit to compute the change set.
+- term: Skeleton output
+  definition: The canonical surface text that bolis skeleton and bolis diff print for watched source files.

@@ -1,0 +1,8 @@
+domain: hashing
+prefix: HSH
+title: Hashing and Merkle tree semantics
+description: The deterministic path collection, extraction modes, canonicalization and root digest rules
+  of bolis. The hash never depends on Git state.
+depends_on:
+  - config
+  - safety

@@ -1,0 +1,21 @@
+id: ADR-0002
+kind: adr
+title: Tropis YAML specifications as normative source of truth
+status: proposed
+date: "2026-12-27"
+rev: 1
+context: The repository contains both SPEC.md and the tropis YAML referential in docs/specs/. Maintaining two independent normative specifications creates drift. Managed documents also share YAML frontmatter with fmpath and require surgical updates.
+decision: "Treat the YAML files under docs/specs/ as the sole normative source of truth managed with tropis. Keep SPEC.md as a synchronized human-readable overview that defers to docs/specs/ on any conflict. Keep document frontmatter compatible with fmpath: delimit YAML frontmatter with --- lines at byte offset 0, edit only the top-level code_hash key in place, preserve file permissions and line endings, and leave the Markdown body byte-for-byte unchanged."
+consequences: Verification tags, hashes and review workflows remain anchored to one authoritative referential. Contributors update rules in docs/specs/ first and then align SPEC.md.
+alternatives:
+  - option: Treat SPEC.md as the sole source of truth
+    reason: Plain Markdown lacks structured invariants, scenarios, semantic hashes and automated verification coverage.
+  - option: Rewrite full YAML frontmatter through a generic serializer
+    reason: Generic YAML serialization drops comments, key order and indentation, which breaks surgical stamp guarantees and fmpath workflows.
+links:
+  - type: relates_to
+    target: CFG-DOC-001
+  - type: relates_to
+    target: CLI-STAMP-001
+  - type: relates_to
+    target: SCP-SCOPE-001

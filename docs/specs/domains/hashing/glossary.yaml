@@ -1,0 +1,20 @@
+domain: hashing
+terms:
+- term: Repository root
+  definition: The canonical absolute directory at the top of the repository. All watched paths are relative
+    to the repository root.
+- term: Binary file
+  definition: A file whose first 8192 bytes contain a NUL byte or whose bytes are not valid UTF-8.
+- term: Surface mode
+  definition: A file extraction mode that hashes only structural contract declarations. Tree-sitter parses
+    source files in surface mode.
+- term: Raw mode
+  definition: A file extraction mode that hashes the full file bytes after newline normalization for text
+    files.
+- term: Paths mode
+  definition: A file extraction mode that hashes only the list of matched relative paths.
+- term: Leaf hash
+  definition: The SHA-256 digest of one file payload. The Merkle root binds each leaf hash to its relative
+    path.
+- term: Code hash
+  definition: 'The sha256: qualified root digest that a managed document stores in its frontmatter.'

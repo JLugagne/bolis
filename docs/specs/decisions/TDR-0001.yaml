@@ -1,0 +1,23 @@
+id: TDR-0001
+kind: tdr
+title: Implement bolis in Rust
+status: proposed
+date: "2026-12-27"
+rev: 1
+context: bolis needs native Tree-sitter parsing for Go, TypeScript, TSX, JavaScript, Rust and Zig. bolis check must finish in less than 500 milliseconds on 1000 watched source files and 20 documents. bolis also requires a single static binary with low startup latency and strict memory and path safety.
+decision: Implement bolis in Rust as a standalone Cargo crate. Use official Rust tree-sitter bindings and language crates for Go, TypeScript, TSX, JavaScript, Rust and Zig. Use clap for CLI parsing, serde and serde_yaml for configuration and frontmatter parsing, serde_json for JSON output, globset and ignore for glob and gitignore pattern matching, sha2 for SHA-256 digests, and rayon for parallel file extraction and hashing. Invoke git directly through std::process::Command with argument arrays and never through a shell.
+consequences: Rust provides zero-CGo native Tree-sitter integration, fast parallel execution and predictable memory bounds. Cross-compilation needs a C toolchain for bundled Tree-sitter C parsers. The language-agnostic conformance test matrix remains valid for future ports.
+alternatives:
+  - option: Go
+    reason: Tree-sitter bindings in Go need CGo, which complicates cross-compilation and increases call overhead per AST traversal.
+  - option: Zig
+    reason: The Tree-sitter, YAML and glob ecosystem in Zig is less mature than the Rust crate ecosystem.
+links:
+  - type: relates_to
+    target: SCP-SCOPE-001
+  - type: relates_to
+    target: HSH-SURF-001
+  - type: relates_to
+    target: SAF-PERF-001
+  - type: relates_to
+    target: SAF-EXEC-001

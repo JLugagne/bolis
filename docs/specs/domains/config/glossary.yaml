@@ -1,0 +1,23 @@
+domain: config
+terms:
+- term: Configuration file
+  definition: An optional YAML file at the repository root that sets bolis options. The default path is
+    .bolis.yml.
+- term: Ignore pattern
+  definition: A gitignore-style pattern that excludes files from watches. Ignore patterns come from global
+    settings and document frontmatter.
+- term: Document frontmatter
+  definition: The YAML block between --- lines at the start of a Markdown file under docs_dir.
+- term: Managed document
+  definition: A Markdown file under docs_dir with a watches key. bolis checks the code hash of each managed
+    document.
+- term: Unmanaged document
+  definition: A Markdown file under docs_dir that has no watches key. bolis skips code hash checks on an
+    unmanaged document and still checks frontmatter syntax and path references.
+- term: Binary file
+  definition: A file whose first 8192 bytes contain a NUL byte or whose bytes are not valid UTF-8.
+- term: Code hash
+  definition: 'The sha256: qualified root digest that a managed document stores in its frontmatter.'
+- term: fmpath
+  definition: A command-line tool from github.com/JLugagne/fmpath that reads and writes YAML frontmatter
+    in Markdown files. fmpath never changes the Markdown body.

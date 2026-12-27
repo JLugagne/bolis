@@ -1,0 +1,7 @@
+domain: config
+prefix: CFG
+title: Configuration and document schema
+description: The repository configuration, ignore layers and Markdown frontmatter schema of bolis. The
+  domain fixes defaults, precedence and validation rules.
+depends_on:
+  - safety

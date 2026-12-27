@@ -1,0 +1,63 @@
+id: HSH-SURF-001
+domain: hashing
+title: Surface mode extracts structural declarations and falls back to raw mode on syntax errors
+status: validated
+rev: 3
+validated_hash: e3b4b1ac
+glossary_hash: c983bb12
+statement: Surface mode uses Tree-sitter to extract structural contract declarations from watched files. Surface mode excludes function bodies, method bodies, private implementation details and comments. Supported languages are Go, TypeScript, TSX, JavaScript, Rust and Zig. Binary files are excluded in surface mode. Non-binary files with other extensions, such as .yml, .yaml, .json, .sql and .toml, fall back to raw mode leaf hashing with the raw leaf payload prefix. When a Tree-sitter parse tree contains ERROR or MISSING nodes, bolis falls back to raw mode leaf hashing with the raw leaf payload prefix for that file and emits a non-fatal warning. The document Merkle root header keeps hash_mode surface.
+terms:
+  - Surface mode
+  - Raw mode
+  - Binary file
+  - Code hash
+invariants:
+  - id: HSH-SURF-001.I1
+    text: Go extraction covers the package clause, exported types, generic type parameters, structs with exported fields, exported embedded types and tags, interfaces, exported const and var names with explicit types, and exported function and method signatures with receiver, name, parameters and return types.
+  - id: HSH-SURF-001.I2
+    text: TypeScript, TSX and JavaScript extraction covers export and export default declarations, re-exports, types, interfaces, enums, classes with public member signatures (public by default unless private, protected or
+  - id: HSH-SURF-001.I3
+    text: Rust extraction covers pub, pub(crate), pub(super) and pub(in ...) modules, structs with pub fields, enums, traits, type aliases, pub const and pub static items, pub functions, impl pub method signatures and impl Trait for Type method signatures without bodies.
+  - id: HSH-SURF-001.I4
+    text: Zig extraction covers pub const and pub var declarations, pub structs, enums, unions and their fields, and pub fn signatures without bodies.
+  - id: HSH-SURF-001.I5
+    text: Surface mode never emits a function body, a method body, a private declaration, an initializer body or a comment.
+  - id: HSH-SURF-001.I6
+    text: A syntax error or unsupported text extension uses the raw leaf payload prefix (raw, NUL, relative path, NUL, normalized bytes). A syntax error also emits a non-fatal diagnostic warning.
+scenarios:
+  - id: HSH-SURF-001.S1
+    given: A surface-watched file has a modified comment or private function body.
+    when: bolis runs check.
+    then: the code hash stays the same and bolis check exits with code 0 (C-01).
+  - id: HSH-SURF-001.S2
+    given: A surface-watched file has an added, renamed or changed exported type or function signature.
+    when: bolis runs check.
+    then: the code hash changes and bolis check exits with code 1 with status stale (C-03).
+  - id: HSH-SURF-001.S3
+    given: A surface-watched source file has invalid syntax with ERROR nodes.
+    when: bolis runs check.
+    then: bolis uses raw leaf hashing for the file, emits a warning and never hashes an empty string silently (C-06).
+  - id: HSH-SURF-001.S4
+    given: A surface-watched file has a .yaml extension.
+    when: bolis computes the hash.
+    then: bolis uses raw leaf hashing with the raw leaf payload prefix for the file.
+  - id: HSH-SURF-001.S5
+    given: A TypeScript file changes only the body of an exported arrow function const.
+    when: bolis runs check.
+    then: the code hash stays the same and bolis check exits with code 0.
+errors:
+  - id: HSH-SURF-001.E1
+    when: A Tree-sitter parse tree contains ERROR or MISSING nodes.
+    response: bolis falls back to raw leaf hashing for that file and emits a non-fatal warning.
+  - id: HSH-SURF-001.E2
+    when: A watched non-binary file has an unsupported extension.
+    response: bolis falls back to raw leaf hashing for that file without a warning.
+links:
+  - type: relates_to
+    target: HSH-CANON-001
+  - type: relates_to
+    target: HSH-RAW-001
+  - type: relates_to
+    target: SAF-RES-001
+  - type: relates_to
+    target: ADR-0001

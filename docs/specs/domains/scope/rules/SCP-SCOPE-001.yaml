@@ -1,0 +1,41 @@
+id: SCP-SCOPE-001
+domain: scope
+title: Bolis serves freshness enforcement and structural discovery only
+status: validated
+rev: 3
+validated_hash: 683b70ad
+glossary_hash: f38efd86
+statement: bolis is a deterministic, language-agnostic command-line tool implemented in Rust. bolis keeps lightweight architectural discovery documents in docs/project synchronized with repository structure and public code surface. bolis provides freshness enforcement and a structural skeleton. bolis is not a business specification or traceability engine. bolis is not an API documentation generator. bolis is not a vector or embedding RAG index. bolis never executes arbitrary shell commands or user plugins from repository configuration.
+terms:
+  - Bolis
+  - Freshness enforcement
+  - Structural skeleton
+invariants:
+  - id: SCP-SCOPE-001.I1
+    text: Freshness enforcement detects watched code changes that lack a document review. Freshness enforcement reports the delta since the last code hash sync with git blame.
+  - id: SCP-SCOPE-001.I2
+    text: The structural skeleton contains public exports, types and signatures. The structural skeleton excludes function bodies.
+  - id: SCP-SCOPE-001.I3
+    text: bolis is not a business specification engine, a traceability engine, an API documentation generator or a vector RAG index.
+  - id: SCP-SCOPE-001.I4
+    text: The reference implementation of bolis is a standalone Rust binary.
+scenarios:
+  - id: SCP-SCOPE-001.S1
+    given: An agent needs the package contract of a watched source file.
+    when: The agent requests the structural skeleton.
+    then: bolis prints the canonical public declarations without function bodies.
+  - id: SCP-SCOPE-001.S2
+    given: A repository config contains a shell command string.
+    when: bolis reads the configuration.
+    then: bolis treats the value as data and never executes the command.
+errors:
+  - id: SCP-SCOPE-001.E1
+    when: A user requests a business traceability matrix or an API reference generator.
+    response: bolis does not provide the feature because the feature is a non-goal.
+links:
+  - type: relates_to
+    target: HSH-SURF-001
+  - type: relates_to
+    target: CLI-CHECK-001
+  - type: relates_to
+    target: TDR-0001

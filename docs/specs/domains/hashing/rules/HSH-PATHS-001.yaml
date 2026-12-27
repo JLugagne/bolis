@@ -1,0 +1,29 @@
+id: HSH-PATHS-001
+domain: hashing
+title: Paths mode hashes only the matched path list
+status: validated
+rev: 2
+validated_hash: 6c66728b
+glossary_hash: ee4d9909
+statement: Paths mode hashes only the matched file path list. Paths mode ignores file contents. The leaf payload is the ASCII text paths, a NUL byte and the relative path. The leaf hash is the SHA-256 digest of the leaf payload.
+terms:
+  - Paths mode
+  - Leaf hash
+  - Code hash
+invariants:
+  - id: HSH-PATHS-001.I1
+    text: Paths mode binds the hash to file paths only and never reads file content for the hash.
+  - id: HSH-PATHS-001.I2
+    text: The leaf payload is paths, NUL, relative path. The leaf hash is the SHA-256 digest of the leaf payload.
+scenarios:
+  - id: HSH-PATHS-001.S1
+    given: A document uses paths mode and a new file appears under the watched directory.
+    when: bolis runs check.
+    then: the code hash changes and bolis check exits with code 1 (C-05).
+  - id: HSH-PATHS-001.S2
+    given: A document uses paths mode and an existing watched file changes content.
+    when: bolis runs check.
+    then: the code hash stays the same and bolis check exits with code 0 (C-05).
+links:
+  - type: relates_to
+    target: HSH-ROOT-001

@@ -1,0 +1,10 @@
+.git
+.github
+.docker-cache
+.claude
+target
+docs
+tests
+scripts
+Makefile
+README.md

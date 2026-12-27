@@ -1,0 +1,39 @@
+id: CLI-EXIT-001
+domain: cli
+title: Exit codes separate success, validation failure and system failure
+status: validated
+rev: 3
+validated_hash: bff17c13
+glossary_hash: 6a0d4b42
+statement: bolis returns exit code 0 when all checks pass or the command completes cleanly. bolis returns exit code 1 for a validation failure. Validation failures are document statuses stale, uninitialized, empty_watch or invalid_frontmatter, any non-empty broken_refs list, an unedited stamp without --reason or an empty skeleton match. bolis returns exit code 2 for a usage error, an invalid configuration, a missing explicit file path, a path confinement escape, a resource bound abort or an I/O or system failure.
+terms:
+  - Exit code
+invariants:
+  - id: CLI-EXIT-001.I1
+    text: Exit code 0 means success.
+  - id: CLI-EXIT-001.I2
+    text: Exit code 1 means a validation failure such as stale, uninitialized, empty_watch, invalid_frontmatter, non-empty broken_refs or a blocked unedited stamp.
+  - id: CLI-EXIT-001.I3
+    text: Exit code 2 means a usage error, an invalid configuration, a path escape, a resource bound abort or an I/O or system failure.
+scenarios:
+  - id: CLI-EXIT-001.S1
+    given: Every managed document has a current code hash and valid references.
+    when: bolis runs check.
+    then: bolis exits with code 0.
+  - id: CLI-EXIT-001.S2
+    given: A managed document has a stale code hash.
+    when: bolis runs check.
+    then: bolis exits with code 1.
+  - id: CLI-EXIT-001.S3
+    given: The configuration file contains invalid YAML.
+    when: bolis runs check.
+    then: bolis exits with code 2.
+errors:
+  - id: CLI-EXIT-001.E1
+    when: A command receives bad usage, invalid configuration, a resource bound violation or an I/O failure.
+    response: bolis prints a diagnostic and exits with code 2.
+links:
+  - type: relates_to
+    target: CLI-CHECK-001
+  - type: relates_to
+    target: SAF-RES-001

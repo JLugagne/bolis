@@ -1,0 +1,8 @@
+domain: references
+prefix: REF
+title: Path reference verification
+description: The extraction and reporting rules for repository paths cited in Markdown documents. The
+  check avoids false positives.
+depends_on:
+  - config
+  - safety

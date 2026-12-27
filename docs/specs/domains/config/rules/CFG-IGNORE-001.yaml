@@ -1,0 +1,47 @@
+id: CFG-IGNORE-001
+domain: config
+title: Ignore layers apply in a fixed precedence order
+status: validated
+rev: 3
+validated_hash: bd7dab50
+glossary_hash: ae46d25d
+statement: 'bolis applies three ignore layers in a fixed order. The built-in hard exclusions come first and can never be overridden. The global ignore patterns come second: .bolis.yml ignore patterns first, then .bolisignore patterns when .bolisignore exists. The per-document ignore patterns in document frontmatter come last. A per-document negation pattern !pattern can re-include a file that a global ignore or an earlier per-document ignore excludes, provided the file matches the document watches. No ignore rule or flag ever re-includes a built-in hard exclusion.'
+terms:
+  - Document frontmatter
+  - Binary file
+  - Code hash
+invariants:
+  - id: CFG-IGNORE-001.I1
+    text: Built-in hard exclusions cover .git/**, symlinks that escape the repository root, binary files in surface mode, and the document itself in surface and raw modes.
+  - id: CFG-IGNORE-001.I2
+    text: Global ignore patterns use gitignore syntax. bolis evaluates .bolis.yml ignore patterns before .bolisignore patterns.
+  - id: CFG-IGNORE-001.I3
+    text: Per-document ignore patterns append to global ignore patterns. The negation form !pattern re-includes only files matched by the document watches.
+  - id: CFG-IGNORE-001.I4
+    text: No ignore rule or CLI flag ever re-includes .git/**, an escaping symlink, a binary file in surface mode or a self-watched document in surface or raw mode.
+scenarios:
+  - id: CFG-IGNORE-001.S1
+    given: A repository uses the default ignore list and a watched source file is *_test.go.
+    when: bolis runs check after the test file changes.
+    then: the code hash stays the same and bolis check exits with code 0 (C-04).
+  - id: CFG-IGNORE-001.S2
+    given: A document watches internal/** and ignores **/testdata/**.
+    when: a file under internal/testdata changes.
+    then: the file is outside the watch set and the code hash stays the same.
+  - id: CFG-IGNORE-001.S3
+    given: A document watches internal/**, ignores internal/** and negates !internal/api/**.
+    when: the file internal/api/server.go changes.
+    then: bolis includes the file in the watch set.
+  - id: CFG-IGNORE-001.S4
+    given: A document watches ** in raw mode.
+    when: bolis collects watched files for that document.
+    then: bolis excludes the document file itself so code_hash can converge.
+errors:
+  - id: CFG-IGNORE-001.E1
+    when: A negation pattern attempts to re-include .git/** or a path outside the repository root.
+    response: bolis keeps the path excluded and never reads the path.
+links:
+  - type: relates_to
+    target: HSH-PATH-001
+  - type: relates_to
+    target: SAF-CONF-001

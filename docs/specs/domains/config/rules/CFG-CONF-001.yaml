@@ -1,0 +1,52 @@
+id: CFG-CONF-001
+domain: config
+title: Configuration file is optional and every omitted field uses a deterministic default
+status: validated
+rev: 3
+validated_hash: ed0e94dc
+glossary_hash: 948a2b4e
+statement: bolis reads the configuration file .bolis.yml at the repository root when the file exists. The configuration file is optional. Every omitted field takes a deterministic default. The default values are version 1, docs_dir docs/project, default_hash_mode surface, max_file_bytes 1048576, max_depth 64, max_watched_files 50000, check_references true and the default ignore list. When ignore is set in .bolis.yml, the configured list replaces the default ignore list. bolis never reads .gitignore files. Under docs_dir, bolis discovers Markdown files recursively with the .md extension (case-insensitive).
+terms:
+  - Configuration file
+invariants:
+  - id: CFG-CONF-001.I1
+    text: The default ignore list contains **/.git/**, **/node_modules/**, **/vendor/**, **/dist/**, **/build/**, **/*_test.go, **/*.test.* and **/*.spec.*.
+  - id: CFG-CONF-001.I2
+    text: docs_dir is the root directory for Markdown document discovery. bolis walks docs_dir recursively for .md files.
+  - id: CFG-CONF-001.I3
+    text: default_hash_mode is one of surface, raw or paths.
+  - id: CFG-CONF-001.I4
+    text: The configuration file is pure YAML data. bolis never executes a value as a command.
+  - id: CFG-CONF-001.I5
+    text: Setting ignore in .bolis.yml replaces the default ignore list. Omitting ignore uses the default ignore list.
+  - id: CFG-CONF-001.I6
+    text: bolis never reads .gitignore files.
+  - id: CFG-CONF-001.I7
+    text: max_file_bytes, max_depth and max_watched_files are positive integers with defaults 1048576, 64 and 50000.
+scenarios:
+  - id: CFG-CONF-001.S1
+    given: A repository has no .bolis.yml file.
+    when: bolis runs check.
+    then: bolis uses the documented defaults for every option.
+  - id: CFG-CONF-001.S2
+    given: A .bolis.yml file sets docs_dir to docs/architecture and check_references to false.
+    when: bolis runs check.
+    then: bolis scans docs/architecture recursively for .md files and skips the path reference check.
+  - id: CFG-CONF-001.S3
+    given: A .bolis.yml file sets ignore to an empty list.
+    when: bolis collects watched files.
+    then: bolis replaces the default ignore list with the empty list and keeps built-in hard exclusions active.
+errors:
+  - id: CFG-CONF-001.E1
+    when: The configuration file contains invalid YAML, an unknown version or an invalid field value.
+    response: bolis reports an invalid configuration error and exits with code 2.
+  - id: CFG-CONF-001.E2
+    when: docs_dir does not exist or escapes the repository root during default document discovery.
+    response: bolis reports a configuration error and exits with code 2.
+links:
+  - type: relates_to
+    target: CFG-IGNORE-001
+  - type: relates_to
+    target: CLI-FLAG-001
+  - type: relates_to
+    target: SAF-RES-001

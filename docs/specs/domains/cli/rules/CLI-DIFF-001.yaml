@@ -1,0 +1,53 @@
+id: CLI-DIFF-001
+domain: cli
+title: Diff reports watched changes since the base commit of code_hash
+status: validated
+rev: 3
+validated_hash: 3b4a2b70
+glossary_hash: 367502c8
+statement: bolis diff reads watches, ignore, hash_mode and code_hash from the document. bolis finds the exact line number of the top-level code_hash key. bolis runs git blame -L <line>,<line> --porcelain -- <doc-path> to resolve the base commit that last modified code_hash. When git blame returns the all-zero uncommitted commit SHA, bolis blames HEAD for the previous committed code_hash line instead. bolis computes changed tracked files directly from <base-sha> to the working tree and includes newly created untracked files matched by watches minus ignore. In surface mode, bolis prints added, modified, deleted and renamed watched files and a structural surface diff, and omits modified files whose before and after canonical surfaces are identical. With --full-diff, bolis prints the filtered unified diff instead. In raw mode, bolis prints the filtered unified diff. In paths mode, bolis prints only the added, removed and renamed file list. --max-lines <N> caps diff text lines with a summary footer and defaults to 400. With --format json, bolis emits valid JSON with a truncated boolean instead of raw line truncation.
+terms:
+  - Base commit
+invariants:
+  - id: CLI-DIFF-001.I1
+    text: bolis resolves the base commit from the git blame commit of the code_hash line, or from HEAD when the working-tree code_hash line is uncommitted.
+  - id: CLI-DIFF-001.I2
+    text: bolis collects changed tracked files from <base-sha> to the working tree plus untracked watched files, filtered by watches minus ignore.
+  - id: CLI-DIFF-001.I3
+    text: Surface mode prints the watched file list and a structural diff, omits files with unchanged canonical surfaces, or prints the filtered unified diff with --full-diff.
+  - id: CLI-DIFF-001.I4
+    text: Raw mode prints the filtered unified diff. Paths mode prints only the added, removed and renamed file list.
+  - id: CLI-DIFF-001.I5
+    text: --max-lines <N> caps diff text lines with a summary footer and defaults to 400. JSON output remains valid JSON and sets truncated to true when capped.
+scenarios:
+  - id: CLI-DIFF-001.S1
+    given: Three commits touch watched and unwatched files after the base commit of code_hash.
+    when: bolis runs diff on the document.
+    then: bolis shows only watched changes since the base commit within watches (C-11).
+  - id: CLI-DIFF-001.S2
+    given: A user passes --full-diff to a surface-mode document.
+    when: bolis runs diff.
+    then: bolis prints the filtered unified code diff instead of the structural surface diff.
+  - id: CLI-DIFF-001.S3
+    given: The diff has 900 lines and the user passes --max-lines 100.
+    when: bolis runs diff.
+    then: bolis prints 100 diff lines and a summary footer.
+  - id: CLI-DIFF-001.S4
+    given: A document uses paths mode.
+    when: bolis runs diff after a watched file is added and another is removed.
+    then: bolis prints only the added and removed file list.
+  - id: CLI-DIFF-001.S5
+    given: A new untracked Go file exists in a watched directory.
+    when: bolis runs diff on the document.
+    then: bolis includes the untracked file as added in the diff output.
+  - id: CLI-DIFF-001.S6
+    given: A surface-watched file changed only comments since the base commit.
+    when: bolis runs diff without --full-diff.
+    then: bolis omits the file from the structural surface diff.
+links:
+  - type: relates_to
+    target: CLI-DIFF-002
+  - type: relates_to
+    target: SAF-EXEC-001
+  - type: relates_to
+    target: CFG-IGNORE-001

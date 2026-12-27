@@ -1,0 +1,11 @@
+domain: references
+terms:
+- term: Broken reference
+  definition: A cited repository path in a Markdown document that does not exist on disk.
+- term: Backtick span
+  definition: An inline Markdown code span between single backticks.
+- term: Relative Markdown link
+  definition: 'A Markdown link whose target is not an absolute URI and does not start with a # anchor.'
+- term: Path reference check
+  definition: The check that verifies cited repository paths in Markdown documents. The check runs when
+    check_references is true.

@@ -1,0 +1,19 @@
+id: INB-0014
+kind: change_request
+target:
+  - HSH-CANON-001
+status: resolved
+blocking: false
+opened_by: agent
+assigned_to: human
+title: Reopen HSH-CANON-001 for review
+thread:
+  - by: agent
+    at: "2026-12-27T13:18:25Z"
+    text: The current semantic hash differs from the recorded hash.
+  - by: human
+    at: "2026-12-27T13:21:12Z"
+    text: Rule validated.
+resolution:
+  action: rule_updated
+  ref: HSH-CANON-001

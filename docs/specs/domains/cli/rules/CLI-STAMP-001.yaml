@@ -1,0 +1,53 @@
+id: CLI-STAMP-001
+domain: cli
+title: Stamp edits code_hash in place and writes atomically
+status: validated
+rev: 3
+validated_hash: cd9eb996
+glossary_hash: 6a0d4b42
+statement: bolis stamp recomputes code_hash for each specified managed document. bolis updates only the top-level code_hash line in the document frontmatter. bolis preserves the Markdown body byte-for-byte. bolis preserves all other frontmatter keys, key order, indentation, YAML comments, file permissions and line ending style (LF or CRLF). When valid frontmatter has no code_hash key, bolis appends code_hash before the closing --- line with the document line ending style. When a document has invalid_frontmatter, empty_watch or no watches key, bolis fails with exit code 1 and leaves the file unchanged. bolis verifies target path confinement before any write. bolis writes a temporary file in the same directory and renames the file atomically.
+terms:
+  - Exit code
+invariants:
+  - id: CLI-STAMP-001.I1
+    text: bolis stamp preserves the Markdown body byte-for-byte, the file permissions and the existing line ending style.
+  - id: CLI-STAMP-001.I2
+    text: bolis stamp matches only the top-level code_hash key and preserves all other frontmatter keys, key order, indentation and YAML comments.
+  - id: CLI-STAMP-001.I3
+    text: bolis stamp appends code_hash before the closing --- line when valid frontmatter has no code_hash key.
+  - id: CLI-STAMP-001.I4
+    text: bolis stamp writes a temporary file in the target directory, verifies target path confinement and renames the temporary file over the target.
+  - id: CLI-STAMP-001.I5
+    text: bolis stamp refuses to write and exits with code 1 when the document has invalid_frontmatter, empty_watch or no watches key.
+scenarios:
+  - id: CLI-STAMP-001.S1
+    given: A document has YAML comments, custom key order, CRLF endings and a Markdown body.
+    when: bolis stamp updates code_hash.
+    then: the YAML comments, key order, line endings and Markdown body stay byte-for-byte identical (C-09).
+  - id: CLI-STAMP-001.S2
+    given: A document has valid frontmatter without a code_hash key.
+    when: bolis stamp processes the document.
+    then: bolis appends code_hash before the closing --- line.
+  - id: CLI-STAMP-001.S3
+    given: A user passes two document paths to bolis stamp.
+    when: bolis stamp completes.
+    then: bolis recomputes and updates code_hash in both documents.
+errors:
+  - id: CLI-STAMP-001.E1
+    when: The target document path escapes the repository root through a symlink.
+    response: bolis rejects the write with an error and exits with code 2.
+  - id: CLI-STAMP-001.E2
+    when: The atomic write fails in the target directory.
+    response: bolis reports an I/O error, leaves the target unchanged and exits with code 2.
+  - id: CLI-STAMP-001.E3
+    when: The target document has invalid_frontmatter, empty_watch or no watches key.
+    response: bolis leaves the file unchanged, reports a validation error and exits with code 1.
+links:
+  - type: relates_to
+    target: CLI-STAMP-002
+  - type: relates_to
+    target: SAF-CONF-001
+  - type: relates_to
+    target: HSH-ROOT-001
+  - type: relates_to
+    target: ADR-0002

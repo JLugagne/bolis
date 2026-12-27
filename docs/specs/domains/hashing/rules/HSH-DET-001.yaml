@@ -1,0 +1,27 @@
+id: HSH-DET-001
+domain: hashing
+title: Hash calculation never depends on Git state or environment
+status: validated
+rev: 2
+validated_hash: f4cc6ea1
+glossary_hash: 4fdb071b
+statement: Hash calculation is deterministic across operating systems, locales and file systems. Hash calculation never depends on Git state. bolis computes the same code hash with or without a .git directory. bolis computes the same code hash under any locale and time zone.
+terms:
+  - Code hash
+invariants:
+  - id: HSH-DET-001.I1
+    text: The code hash depends only on the configuration, document frontmatter and watched file content.
+  - id: HSH-DET-001.I2
+    text: The code hash does not depend on Git metadata, locale, time zone or file system traversal order.
+scenarios:
+  - id: HSH-DET-001.S1
+    given: A repository has no .git directory.
+    when: bolis runs check.
+    then: bolis computes the same code hash as in a Git working tree.
+  - id: HSH-DET-001.S2
+    given: Two machines use different locales and file systems.
+    when: both machines check the same repository content.
+    then: the code hash values are identical.
+links:
+  - type: relates_to
+    target: CLI-CHECK-001

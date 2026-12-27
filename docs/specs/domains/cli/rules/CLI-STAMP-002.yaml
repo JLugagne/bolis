@@ -1,0 +1,49 @@
+id: CLI-STAMP-002
+domain: cli
+title: Stamp blocks a blind hash bump without a reason or a body edit
+status: validated
+rev: 3
+validated_hash: e272579e
+glossary_hash: 89dfcee7
+statement: bolis stamp accepts the flag --require-reason-if-unedited. With this flag, bolis compares the Markdown body of the document with the body at the base commit of code_hash. When code_hash has an uncommitted working-tree change, bolis resolves the base commit from HEAD. When the document is uninitialized or untracked in Git, bolis permits initial stamping without --reason. When an already initialized tracked document lacks accessible Git history (such as no .git or a shallow clone), bolis fails closed and requires a non-empty --reason. When the Markdown body is unchanged, bolis fails with exit code 1 unless --reason has a non-empty value. When --reason is present, bolis prints the reason text in the output summary.
+terms:
+  - Exit code
+  - Base commit
+  - Uninitialized document
+invariants:
+  - id: CLI-STAMP-002.I1
+    text: With --require-reason-if-unedited, an unchanged Markdown body requires a non-empty --reason value.
+  - id: CLI-STAMP-002.I2
+    text: bolis prints the supplied reason text in the output summary.
+  - id: CLI-STAMP-002.I3
+    text: Uninitialized or untracked documents do not require --reason on first stamp. Already initialized documents with missing Git history fail closed and require --reason.
+scenarios:
+  - id: CLI-STAMP-002.S1
+    given: A document body is unchanged since the base commit.
+    when: bolis runs stamp --require-reason-if-unedited without --reason.
+    then: bolis exits with code 1 and does not update code_hash (C-10).
+  - id: CLI-STAMP-002.S2
+    given: A document body is unchanged since the base commit.
+    when: bolis runs stamp --require-reason-if-unedited --reason 'reviewed dependency upgrade'.
+    then: bolis exits with code 0, updates code_hash and prints the reason (C-10).
+  - id: CLI-STAMP-002.S3
+    given: A document body changed since the base commit.
+    when: bolis runs stamp --require-reason-if-unedited without --reason.
+    then: bolis exits with code 0 and updates code_hash.
+  - id: CLI-STAMP-002.S4
+    given: An uninitialized document has no code_hash key yet.
+    when: bolis runs stamp --require-reason-if-unedited without --reason.
+    then: bolis exits with code 0 and writes the initial code_hash.
+  - id: CLI-STAMP-002.S5
+    given: An initialized document is stamped in a shallow clone without the base commit.
+    when: bolis runs stamp --require-reason-if-unedited without --reason.
+    then: bolis exits with code 1 and requires --reason.
+errors:
+  - id: CLI-STAMP-002.E1
+    when: A document body is unchanged, or Git history is unavailable for an initialized document, and --require-reason-if-unedited is set without a non-empty --reason value.
+    response: bolis exits with code 1 and leaves the document unchanged.
+links:
+  - type: relates_to
+    target: CLI-STAMP-001
+  - type: relates_to
+    target: CLI-DIFF-001

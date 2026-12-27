@@ -1,0 +1,40 @@
+id: REF-REPORT-001
+domain: references
+title: Broken references report exact document line and path
+status: validated
+rev: 3
+validated_hash: cee04efc
+glossary_hash: 8a089f2b
+statement: bolis reports each non-existent or out-of-root cited path as a broken_ref entry. Each entry gives the document path, the exact 1-based line number and the cited path. bolis checks references in every Markdown file under docs_dir, including unmanaged documents without a watches key. Any non-empty broken_refs list causes bolis check to set ok to false and exit with code 1.
+terms:
+  - Backtick span
+  - Path reference check
+invariants:
+  - id: REF-REPORT-001.I1
+    text: Each broken_ref entry contains the document path, the 1-based line number and the cited path.
+  - id: REF-REPORT-001.I2
+    text: The path reference check covers all Markdown files under docs_dir when check_references is true.
+  - id: REF-REPORT-001.I3
+    text: A cited path that escapes the repository root is reported as a broken_ref entry without a target read.
+scenarios:
+  - id: REF-REPORT-001.S1
+    given: A document cites a deleted file in a backtick span or a Markdown link.
+    when: bolis runs check.
+    then: bolis exits with code 1 and reports broken_ref with the exact line number (C-07).
+  - id: REF-REPORT-001.S2
+    given: A document has two deleted path references on lines 24 and 31.
+    when: bolis runs check.
+    then: bolis reports two broken_ref entries with line 24 and line 31.
+  - id: REF-REPORT-001.S3
+    given: A document contains the relative link [secret](../../../etc/passwd).
+    when: bolis runs check.
+    then: bolis rejects the target without a read, reports a broken_ref entry and exits with code 1.
+errors:
+  - id: REF-REPORT-001.E1
+    when: A cited repository path does not exist on disk or resolves outside the repository root.
+    response: bolis reports a broken_ref entry with the document path, line number and cited path, and exits with code 1.
+links:
+  - type: relates_to
+    target: CLI-CHECK-001
+  - type: relates_to
+    target: SAF-CONF-001

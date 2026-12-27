@@ -1,0 +1,17 @@
+domain: safety
+terms:
+- term: Repository root
+  definition: The canonical absolute directory at the top of the repository. All watched paths are relative
+    to the repository root.
+- term: Path confinement
+  definition: The restriction that bolis reads and writes only paths inside the repository root. Path
+    confinement rejects symlink escapes.
+- term: Escaping symlink
+  definition: A symbolic link whose resolved target is outside the repository root. bolis never reads
+    an escaping symlink.
+- term: Resource bound
+  definition: A limit that prevents excessive memory use or traversal. The limits cover file size, directory
+    depth and watched file count.
+- term: Performance target
+  definition: The maximum wall-clock duration of bolis check on a defined repository size. The target
+    is 500 milliseconds for 1000 watched files and 20 documents.

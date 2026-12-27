@@ -1,0 +1,6 @@
+domain: safety
+prefix: SAF
+title: Safety, performance and determinism
+description: The invariants for path confinement, resource bounds, command execution and check performance
+  in bolis.
+depends_on: []

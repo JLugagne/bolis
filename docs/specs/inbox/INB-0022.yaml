@@ -1,0 +1,19 @@
+id: INB-0022
+kind: change_request
+target:
+  - SCP-SCOPE-001
+status: resolved
+blocking: false
+opened_by: agent
+assigned_to: human
+title: Reopen SCP-SCOPE-001 for review
+thread:
+  - by: agent
+    at: "2026-12-27T13:18:25Z"
+    text: The current semantic hash differs from the recorded hash.
+  - by: human
+    at: "2026-12-27T13:21:21Z"
+    text: Rule validated.
+resolution:
+  action: rule_updated
+  ref: SCP-SCOPE-001

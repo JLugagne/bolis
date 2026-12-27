@@ -1,0 +1,39 @@
+id: CLI-DIFF-002
+domain: cli
+title: Diff falls back to the current skeleton when Git history is unavailable
+status: validated
+rev: 3
+validated_hash: 684d140d
+glossary_hash: c8d260dc
+statement: bolis diff falls back when Git history is unavailable. The fallback cases are an untracked document, a shallow clone that lacks the base commit, a repository without .git, an uninitialized document and an uncommitted code_hash with no prior committed code_hash. bolis emits an explicit warning that explains why Git history was unavailable. In surface mode, bolis prints the current skeleton output of the watched files. In paths mode and raw mode, bolis prints the matched file list capped by --max-lines.
+terms:
+  - Uninitialized document
+  - Base commit
+  - Skeleton output
+invariants:
+  - id: CLI-DIFF-002.I1
+    text: Every fallback case emits an explicit warning before the fallback output (or in the JSON warnings array).
+  - id: CLI-DIFF-002.I2
+    text: Surface mode fallback prints the current skeleton output. Paths mode and raw mode fallback print the matched file list capped by --max-lines.
+scenarios:
+  - id: CLI-DIFF-002.S1
+    given: A document is untracked or a shallow clone lacks the base commit.
+    when: bolis runs diff on the document.
+    then: bolis emits a warning and prints the current skeleton output without a crash (C-12).
+  - id: CLI-DIFF-002.S2
+    given: A document has no code_hash value.
+    when: bolis runs diff on the document.
+    then: bolis warns that the base commit is unavailable and prints the current skeleton output.
+  - id: CLI-DIFF-002.S3
+    given: A raw-mode document is untracked in Git.
+    when: bolis runs diff on the document.
+    then: bolis emits a warning and prints the matched file list instead of unbounded raw file bodies.
+errors:
+  - id: CLI-DIFF-002.E1
+    when: Git history is unavailable for the base commit of code_hash.
+    response: bolis emits an explicit warning and prints the current skeleton output or matched file list.
+links:
+  - type: relates_to
+    target: CLI-DIFF-001
+  - type: relates_to
+    target: CLI-SKEL-001

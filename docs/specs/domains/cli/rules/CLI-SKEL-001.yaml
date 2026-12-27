@@ -1,0 +1,51 @@
+id: CLI-SKEL-001
+domain: cli
+title: Skeleton prints canonical surfaces for files, directories and globs
+status: validated
+rev: 3
+validated_hash: f358bb28
+glossary_hash: 2d441fe6
+statement: 'bolis skeleton extracts and prints the canonical surface for each specified file, directory or glob in deterministic lexicographical POSIX path order. bolis respects .bolis.yml and .bolisignore ignore patterns unless --no-ignore is passed. --no-ignore never bypasses built-in hard exclusions (.git/**, escaping symlinks and binary files). For unsupported file extensions, bolis skeleton skips raw body dumps and notes skipped files in a summary or warnings list. For supported source files with syntax errors, bolis emits a warning and falls back to raw lines capped by --max-lines. The text and md output starts each file section with # and the relative path, then gives the canonical surface lines. --paths-only prints only the matched relative paths. --max-lines <N> caps output lines with an explicit truncation notice, or sets truncated to true in valid JSON output. When inputs match zero files, bolis exits with code 1.'
+terms:
+  - Skeleton output
+invariants:
+  - id: CLI-SKEL-001.I1
+    text: 'bolis skeleton sorts matched files lexicographically by POSIX relative path. Skeleton output for each file begins with a # heading line that contains the relative path.'
+  - id: CLI-SKEL-001.I2
+    text: bolis skeleton applies .bolis.yml and .bolisignore patterns unless --no-ignore is passed. --no-ignore never bypasses built-in hard exclusions.
+  - id: CLI-SKEL-001.I3
+    text: --paths-only prints only matched relative paths. --max-lines caps output with an explicit truncation notice in text and md, or sets truncated true in valid JSON.
+  - id: CLI-SKEL-001.I4
+    text: bolis skeleton skips raw dumps of unsupported extensions and exits with code 1 when zero files match.
+scenarios:
+  - id: CLI-SKEL-001.S1
+    given: A directory contains one Go file with exported declarations.
+    when: bolis runs skeleton on the directory.
+    then: bolis prints the file heading with the relative path and the canonical surface lines.
+  - id: CLI-SKEL-001.S2
+    given: A user passes --paths-only.
+    when: bolis runs skeleton on a glob.
+    then: bolis prints only the matched relative paths in sorted order.
+  - id: CLI-SKEL-001.S3
+    given: Output exceeds the --max-lines value.
+    when: bolis runs skeleton.
+    then: bolis truncates the output and prints an explicit truncation notice (or sets truncated true in JSON).
+  - id: CLI-SKEL-001.S4
+    given: A matched file is excluded by .bolis.yml ignore patterns.
+    when: bolis runs skeleton with --no-ignore.
+    then: bolis includes the file in skeleton output while .git/** and escaping symlinks stay excluded.
+  - id: CLI-SKEL-001.S5
+    given: A directory contains only a package-lock.json file.
+    when: bolis runs skeleton on the directory.
+    then: bolis skips dumping the raw JSON body and reports the skipped unsupported file.
+errors:
+  - id: CLI-SKEL-001.E1
+    when: The specified paths or globs match zero files.
+    response: bolis prints a diagnostic and exits with code 1.
+links:
+  - type: relates_to
+    target: HSH-CANON-001
+  - type: relates_to
+    target: CFG-IGNORE-001
+  - type: relates_to
+    target: SAF-CONF-001

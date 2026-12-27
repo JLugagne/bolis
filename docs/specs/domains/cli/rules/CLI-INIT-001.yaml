@@ -1,0 +1,43 @@
+id: CLI-INIT-001
+domain: cli
+title: Init scaffolds configuration and index and keeps existing files
+status: validated
+rev: 3
+validated_hash: cafe84c5
+glossary_hash: 4f53cda1
+statement: bolis init creates .bolis.yml and a starter <docs_dir>/INDEX.md when they do not exist. When .bolis.yml already exists, bolis init reads docs_dir from that configuration file before it scaffolds INDEX.md. The starter INDEX.md watches ** with hash_mode paths and receives a computed initial code_hash so bolis check passes immediately. bolis init never overwrites an existing file unless --force is passed.
+invariants:
+  - id: CLI-INIT-001.I1
+    text: bolis init creates .bolis.yml and <docs_dir>/INDEX.md only when the target files do not exist.
+  - id: CLI-INIT-001.I2
+    text: The starter INDEX.md uses watches ['**'], hash_mode paths and a computed initial code_hash.
+  - id: CLI-INIT-001.I3
+    text: --force permits bolis init to overwrite existing files.
+  - id: CLI-INIT-001.I4
+    text: When .bolis.yml exists, bolis init resolves docs_dir from that file instead of the hardcoded default.
+scenarios:
+  - id: CLI-INIT-001.S1
+    given: A repository has no .bolis.yml and no docs/project/INDEX.md.
+    when: bolis runs init and then check.
+    then: bolis creates both files with a stamped INDEX.md and bolis check exits with code 0.
+  - id: CLI-INIT-001.S2
+    given: A repository already has .bolis.yml and docs/project/INDEX.md.
+    when: bolis runs init without --force.
+    then: bolis leaves both files unchanged.
+  - id: CLI-INIT-001.S3
+    given: A repository already has .bolis.yml with docs_dir docs/arch and no INDEX.md.
+    when: bolis runs init without --force.
+    then: bolis keeps .bolis.yml unchanged and creates docs/arch/INDEX.md.
+  - id: CLI-INIT-001.S4
+    given: A repository already has .bolis.yml.
+    when: bolis runs init --force.
+    then: bolis rewrites .bolis.yml.
+errors:
+  - id: CLI-INIT-001.E1
+    when: bolis init cannot write a scaffold file.
+    response: bolis reports an I/O error and exits with code 2.
+links:
+  - type: relates_to
+    target: CFG-CONF-001
+  - type: relates_to
+    target: CLI-CHECK-001

@@ -1,0 +1,47 @@
+id: HSH-PATH-001
+domain: hashing
+title: Path collection normalizes and sorts watched file leaves
+status: validated
+rev: 3
+validated_hash: ce668f70
+glossary_hash: 59698c7e
+statement: bolis collects watched files from each document watches list against the repository root. bolis applies the ignore precedence during collection. In surface and raw modes, bolis excludes the document file itself from its own watch set so code_hash can converge. bolis normalizes every matched path to a POSIX relative path with / separators and no leading ./. bolis deduplicates the paths and sorts them by UTF-8 byte order. bolis resolves symlinks against the canonical repository root. Leaf paths are regular files only and never directories. A watch set that matches zero files reports empty_watch.
+terms:
+  - Repository root
+  - Raw mode
+  - Code hash
+invariants:
+  - id: HSH-PATH-001.I1
+    text: Every leaf path is a POSIX relative path with / separators and no leading ./.
+  - id: HSH-PATH-001.I2
+    text: bolis deduplicates matched paths and sorts them lexicographically by UTF-8 byte order.
+  - id: HSH-PATH-001.I3
+    text: Leaf paths are regular files only. Directories are never leaves.
+  - id: HSH-PATH-001.I4
+    text: bolis resolves symlinks against the canonical repository root before inclusion.
+  - id: HSH-PATH-001.I5
+    text: A watch set with zero matched files reports empty_watch and never hashes an empty tree silently.
+  - id: HSH-PATH-001.I6
+    text: In surface and raw modes, a document never includes itself as a watched leaf.
+scenarios:
+  - id: HSH-PATH-001.S1
+    given: A watch matches internal/b.go and internal/a.go.
+    when: bolis computes the code hash.
+    then: bolis orders internal/a.go before internal/b.go regardless of file system order.
+  - id: HSH-PATH-001.S2
+    given: A document watches a directory tree with no regular files.
+    when: bolis runs check.
+    then: bolis reports status empty_watch and exits with code 1.
+  - id: HSH-PATH-001.S3
+    given: A document under docs/project/overview.md watches ** in raw mode.
+    when: bolis collects watched leaves.
+    then: bolis excludes docs/project/overview.md from its own watched leaves.
+errors:
+  - id: HSH-PATH-001.E1
+    when: The watches of a document match zero regular files.
+    response: bolis reports empty_watch and exits with code 1.
+links:
+  - type: relates_to
+    target: CFG-IGNORE-001
+  - type: relates_to
+    target: SAF-CONF-001

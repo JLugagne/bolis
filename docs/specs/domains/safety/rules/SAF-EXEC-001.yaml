@@ -1,0 +1,29 @@
+id: SAF-EXEC-001
+domain: safety
+title: Bolis never executes commands from configuration
+status: validated
+rev: 2
+validated_hash: 130cdd81
+glossary_hash: 4f53cda1
+statement: Configuration and frontmatter are pure data. bolis never executes a shell command or a user plugin from a configuration value. bolis invokes git only in diff and in stamp with --require-reason-if-unedited. bolis invokes git directly with argument arrays and -- path separators. bolis never invokes git through sh -c.
+invariants:
+  - id: SAF-EXEC-001.I1
+    text: Configuration values and frontmatter values are data only and never become commands.
+  - id: SAF-EXEC-001.I2
+    text: bolis invokes git only in diff and in stamp with --require-reason-if-unedited.
+  - id: SAF-EXEC-001.I3
+    text: bolis invokes git directly with argument arrays and -- path separators, never through sh -c.
+scenarios:
+  - id: SAF-EXEC-001.S1
+    given: configuration contains the value $(rm -rf /).
+    when: bolis reads the configuration.
+    then: bolis treats the value as literal data and never executes the command.
+  - id: SAF-EXEC-001.S2
+    given: A document path contains a shell metacharacter.
+    when: bolis runs diff or stamp.
+    then: bolis passes the path as a direct git argument and never through a shell.
+links:
+  - type: relates_to
+    target: CLI-DIFF-001
+  - type: relates_to
+    target: CLI-STAMP-002

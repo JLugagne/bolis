@@ -1,0 +1,6 @@
+domain: scope
+prefix: SCP
+title: Product scope
+description: The purpose, outputs and non-goals of bolis. The domain fixes what bolis provides and what
+  bolis does not provide.
+depends_on: []

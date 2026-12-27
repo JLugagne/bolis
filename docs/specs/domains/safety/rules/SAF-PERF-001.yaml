@@ -1,0 +1,23 @@
+id: SAF-PERF-001
+domain: safety
+title: Check meets the performance target on a defined repository size
+status: validated
+rev: 2
+validated_hash: "26132732"
+glossary_hash: adccb542
+statement: bolis check completes in less than 500 milliseconds on a repository with 1000 watched source files and 20 documents. The measurement uses commodity hardware with a hot operating-system cache.
+terms:
+  - Performance target
+invariants:
+  - id: SAF-PERF-001.I1
+    text: The performance target applies to bolis check with 1000 watched source files and 20 documents.
+  - id: SAF-PERF-001.I2
+    text: The elapsed wall-clock duration is less than 500 milliseconds with a hot operating-system cache.
+scenarios:
+  - id: SAF-PERF-001.S1
+    given: A repository has 1000 watched source files and 20 documents.
+    when: bolis runs check on commodity hardware with a hot operating-system cache.
+    then: bolis check completes in less than 500 milliseconds.
+links:
+  - type: relates_to
+    target: CLI-CHECK-001
