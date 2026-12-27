@@ -3,7 +3,7 @@ watches:
   - "src/**"
   - "Cargo.toml"
   - "docs/specs/**"
-code_hash: sha256:6ed1a3048632665119b0945184e2223df4021a92e55511878a940437793c5782
+code_hash: sha256:283e1c741e30251ac2cf09df856ddac27b65bc63bdbc0148aae9373ea140c146
 ---
 # bolis project index
 

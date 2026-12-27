@@ -77,4 +77,4 @@ The `bolis skill` subcommand embeds `src/skill.md`. Install or refresh the local
 ./scripts/bolis skill --install --force
 ```
 
-The installed skill is written to `.claude/skills/bolis/SKILL.md`.
+The installed skill is written to both `.claude/skills/bolis/SKILL.md` and `.agents/skills/bolis/SKILL.md`. Pass `--path DIR` to install only under a custom skills directory.

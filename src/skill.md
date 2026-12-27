@@ -51,6 +51,8 @@ bolis skill [--install] [--path DIR] [--force]
 
 Global flags: `--root <dir>`, `--config <path>`, `--format <text|md|json>`.
 
+Without `--path`, `bolis skill --install` writes the skill to `.claude/skills/bolis/SKILL.md` and `.agents/skills/bolis/SKILL.md`. Pass `--path DIR` to install only under a custom skills directory.
+
 ## Exit codes
 
 - `0`: success.

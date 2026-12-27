@@ -77,7 +77,7 @@ Exit codes:
 
 ## Agent skill
 
-Run `bolis skill` to print the embedded agent skill. Run `bolis skill --install` to install it to `.claude/skills/bolis/SKILL.md`, or pass `--path DIR` to choose another skills directory. An existing file is skipped unless `--force` is passed.
+Run `bolis skill` to print the embedded agent skill. Run `bolis skill --install` to install it to `.claude/skills/bolis/SKILL.md` and `.agents/skills/bolis/SKILL.md`, or pass `--path DIR` to choose another skills directory. An existing file is skipped unless `--force` is passed.
 
 ## Dependency automation
 

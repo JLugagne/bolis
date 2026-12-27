@@ -328,3 +328,28 @@ fn modes_and_resource_bounds() {
     assert_eq!(value["docs"][0]["matched_files"], 0);
     assert_eq!(value["warnings"][0]["code"], "file_too_large");
 }
+
+#[test]
+fn skill_installs_in_claude_and_agents_directories() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    let out = bolis(root, &["skill", "--install"]);
+    assert_eq!(out.status.code(), Some(0));
+    let value = json(&out);
+    assert_eq!(value["written"], true);
+    assert_eq!(value["skipped"], false);
+    assert_eq!(value["paths"].as_array().unwrap().len(), 2);
+    for path in [
+        ".claude/skills/bolis/SKILL.md",
+        ".agents/skills/bolis/SKILL.md",
+    ] {
+        let content = fs::read_to_string(root.join(path)).expect(path);
+        assert!(content.contains("name: bolis"));
+    }
+
+    let out = bolis(root, &["skill", "--install"]);
+    assert_eq!(out.status.code(), Some(0));
+    let value = json(&out);
+    assert_eq!(value["written"], false);
+    assert_eq!(value["skipped"], true);
+}

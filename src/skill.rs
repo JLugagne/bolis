@@ -12,6 +12,7 @@ const SKILL_TEXT: &str = include_str!("skill.md");
 #[derive(Debug, Serialize)]
 struct InstallOut {
     path: String,
+    paths: Vec<String>,
     written: bool,
     skipped: bool,
 }
@@ -48,33 +49,43 @@ pub fn run(
         return Ok(0);
     }
 
-    let base = if let Some(path) = path {
+    let bases: Vec<PathBuf> = if let Some(path) = path {
         let candidate = PathBuf::from(path);
         if candidate.is_absolute() {
-            candidate
+            vec![candidate]
         } else {
-            std::env::current_dir()?.join(candidate)
+            vec![std::env::current_dir()?.join(candidate)]
         }
     } else {
-        config.root.join(".claude").join("skills")
+        vec![
+            config.root.join(".claude").join("skills"),
+            config.root.join(".agents").join("skills"),
+        ]
     };
-    let skill_dir = base.join("bolis");
-    let target = skill_dir.join("SKILL.md");
-    let exists = target.exists();
-    let written = if exists && !force {
-        false
-    } else {
+
+    let mut paths = Vec::with_capacity(bases.len());
+    let mut any_written = false;
+    let mut any_skipped = false;
+    for base in bases {
+        let skill_dir = base.join("bolis");
+        let target = skill_dir.join("SKILL.md");
+        paths.push(target.to_string_lossy().to_string());
+        if target.exists() && !force {
+            any_skipped = true;
+            continue;
+        }
         fs::create_dir_all(&skill_dir)
             .map_err(|e| io(format!("cannot create {}: {e}", skill_dir.display())))?;
         fs::write(&target, SKILL_TEXT)
             .map_err(|e| io(format!("cannot write {}: {e}", target.display())))?;
-        true
-    };
+        any_written = true;
+    }
 
     let value = InstallOut {
-        path: target.to_string_lossy().to_string(),
-        written,
-        skipped: !written,
+        path: paths.first().cloned().unwrap_or_default(),
+        paths,
+        written: any_written,
+        skipped: any_skipped,
     };
     // Match the compact installation summary used by the tropis skill command.
     println!(
