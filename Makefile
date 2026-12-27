@@ -1,4 +1,4 @@
-.PHONY: build test check fmt clippy run
+.PHONY: build test check fmt clippy lint-doc run
 
 CARGO = docker compose run --rm --no-deps builder
 
@@ -16,6 +16,9 @@ fmt:
 
 clippy:
 	$(CARGO) cargo clippy --all-targets -- -D warnings
+
+lint-doc:
+	$(CARGO) cargo run --quiet --release -- check
 
 run:
 	$(CARGO) cargo run --release -- $(ARGS)

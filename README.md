@@ -39,6 +39,23 @@ docker compose run --rm bolis check --format json
 
 The runtime image contains the compiled `bolis` binary and Git. The build stage contains the Rust toolchain and the C parsers required by Tree-sitter.
 
+## Documentation
+
+Managed discovery documents live in `docs/project/` and are synchronized with the code surface by `bolis`.
+
+```bash
+# Validate document hashes and path references.
+make lint-doc
+
+# Review watched changes since the stored document hash.
+./scripts/bolis diff docs/project/INDEX.md
+
+# Update code_hash after reviewing a document.
+./scripts/bolis stamp docs/project/INDEX.md docs/project/DEVELOPMENT.md
+```
+
+See [docs/project/INDEX.md](docs/project/INDEX.md) for the architecture overview and [docs/project/DEVELOPMENT.md](docs/project/DEVELOPMENT.md) for the development workflow.
+
 ## Commands
 
 ```text
