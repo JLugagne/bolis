@@ -512,3 +512,361 @@ fn surface_parse_error_and_binary_handling() {
     assert_eq!(value["paths"].as_array().unwrap().len(), 1);
     assert_eq!(value["paths"][0], "src/broken.go");
 }
+
+#[test]
+fn surface_extracts_ts_deferred_and_default_exports_and_detects_signature_changes() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+
+    write(
+        root,
+        "web/deferred.ts",
+        r#"type Id = string;
+interface Opts {
+  retries: number;
+}
+class Worker {
+  public start(id: Id): void {
+    console.log(id);
+  }
+  private secret(): void {}
+}
+function compute(a: number): string {
+  return String(a);
+}
+const format = (s: string): string => s.trim();
+function unusedPrivate(x: number): number {
+  return x;
+}
+function entry(opts: Opts): boolean {
+  return opts.retries > 0;
+}
+
+export { compute, format as fmt, Worker, Opts, Id };
+export default entry;
+"#,
+    );
+    write(
+        root,
+        "docs/project/web.md",
+        "---\nwatches:\n  - \"web/**\"\nhash_mode: surface\n---\n# Web\n",
+    );
+
+    let out = bolis(root, &["skeleton", "web/deferred.ts", "--format", "json"]);
+    assert_eq!(out.status.code(), Some(0));
+    let joined = json(&out)["files"][0]["lines"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap())
+        .collect::<Vec<_>>()
+        .join("\n");
+
+    assert!(
+        joined.contains("function compute(a: number): string"),
+        "{joined}"
+    );
+    assert!(
+        joined.contains("const format = (s: string): string"),
+        "{joined}"
+    );
+    assert!(
+        joined.contains("class Worker { public start(id: Id): void }"),
+        "{joined}"
+    );
+    assert!(
+        joined.contains("interface Opts { retries: number }"),
+        "{joined}"
+    );
+    assert!(joined.contains("type Id = string"), "{joined}");
+    assert!(
+        joined.contains("function entry(opts: Opts): boolean"),
+        "{joined}"
+    );
+    assert!(!joined.contains("unusedPrivate"), "{joined}");
+    assert!(!joined.contains("secret"), "{joined}");
+    assert!(!joined.contains("console.log"), "{joined}");
+
+    // Stamp and verify body-only changes stay fresh, while signature changes trigger stale.
+    assert_eq!(
+        bolis(root, &["stamp", "docs/project/web.md"]).status.code(),
+        Some(0)
+    );
+    assert_eq!(bolis(root, &["check"]).status.code(), Some(0));
+
+    write(
+        root,
+        "web/deferred.ts",
+        r#"type Id = string;
+interface Opts {
+  retries: number;
+}
+class Worker {
+  public start(id: Id): void {
+    console.log("changed body", id);
+  }
+  private secret(): void {
+    console.log("private change");
+  }
+}
+function compute(a: number): string {
+  return `v=${a}`;
+}
+const format = (s: string): string => s.toUpperCase();
+function unusedPrivate(x: string): string {
+  return x;
+}
+function entry(opts: Opts): boolean {
+  return opts.retries >= 0;
+}
+
+export { compute, format as fmt, Worker, Opts, Id };
+export default entry;
+"#,
+    );
+    assert_eq!(bolis(root, &["check"]).status.code(), Some(0));
+
+    // Change signature of deferred-exported `compute` -> must become stale.
+    write(
+        root,
+        "web/deferred.ts",
+        r#"type Id = string;
+interface Opts {
+  retries: number;
+}
+class Worker {
+  public start(id: Id): void {
+    console.log("changed body", id);
+  }
+  private secret(): void {}
+}
+function compute(a: string): string {
+  return a;
+}
+const format = (s: string): string => s.toUpperCase();
+function entry(opts: Opts): boolean {
+  return opts.retries >= 0;
+}
+
+export { compute, format as fmt, Worker, Opts, Id };
+export default entry;
+"#,
+    );
+    assert_eq!(bolis(root, &["check"]).status.code(), Some(1));
+}
+
+#[test]
+fn surface_extracts_commonjs_module_exports_and_exports_properties() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+
+    write(
+        root,
+        "cjs/obj.cjs",
+        r#"function parse(input) {
+  return input.trim();
+}
+const format = (x) => String(x);
+class Runner {
+  run(arg) {
+    return arg;
+  }
+}
+function hiddenHelper() {
+  return 42;
+}
+
+module.exports = {
+  parse,
+  fmt: format,
+  Runner,
+  inline: (a, b) => a + b,
+};
+"#,
+    );
+
+    write(
+        root,
+        "cjs/named.js",
+        r#"function main(a) {
+  return a;
+}
+exports.run = function (x, y) {
+  return x + y;
+};
+exports.main = main;
+module.exports.ping = (host) => host;
+function unexported() {}
+"#,
+    );
+
+    write(
+        root,
+        "docs/project/cjs.md",
+        "---\nwatches:\n  - \"cjs/**\"\nhash_mode: surface\n---\n# CJS\n",
+    );
+
+    let out = bolis(root, &["skeleton", "cjs", "--format", "json"]);
+    assert_eq!(out.status.code(), Some(0));
+    let files = json(&out)["files"].as_array().unwrap().clone();
+    assert_eq!(files.len(), 2);
+
+    let obj_lines = files.iter().find(|f| f["path"] == "cjs/obj.cjs").unwrap()["lines"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap())
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(obj_lines.contains("function parse(input)"), "{obj_lines}");
+    assert!(obj_lines.contains("const format = (x)"), "{obj_lines}");
+    assert!(
+        obj_lines.contains("class Runner { run(arg) }"),
+        "{obj_lines}"
+    );
+    assert!(obj_lines.contains("inline: (a, b)"), "{obj_lines}");
+    assert!(!obj_lines.contains("hiddenHelper"), "{obj_lines}");
+    assert!(!obj_lines.contains("input.trim"), "{obj_lines}");
+
+    let named_lines = files.iter().find(|f| f["path"] == "cjs/named.js").unwrap()["lines"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap())
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(
+        named_lines.contains("exports.run = (x, y)"),
+        "{named_lines}"
+    );
+    assert!(named_lines.contains("function main(a)"), "{named_lines}");
+    assert!(
+        named_lines.contains("module.exports.ping = (host)"),
+        "{named_lines}"
+    );
+    assert!(!named_lines.contains("unexported"), "{named_lines}");
+    assert!(!named_lines.contains("return x + y"), "{named_lines}");
+
+    assert_eq!(
+        bolis(root, &["stamp", "docs/project/cjs.md"]).status.code(),
+        Some(0)
+    );
+    assert_eq!(bolis(root, &["check"]).status.code(), Some(0));
+
+    // Changing parameter list of CJS-exported `parse` triggers stale.
+    write(
+        root,
+        "cjs/obj.cjs",
+        r#"function parse(input, strict) {
+  return strict ? input.trim() : input;
+}
+const format = (x) => String(x);
+class Runner {
+  run(arg) {
+    return arg;
+  }
+}
+
+module.exports = {
+  parse,
+  fmt: format,
+  Runner,
+  inline: (a, b) => a + b,
+};
+"#,
+    );
+    assert_eq!(bolis(root, &["check"]).status.code(), Some(1));
+}
+
+#[test]
+fn surface_extracts_rust_inline_pub_mod_and_ignores_private_mod() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+
+    write(
+        root,
+        "rs/lib.rs",
+        r#"pub mod api {
+    pub struct Item {
+        pub id: u32,
+        secret: u32,
+    }
+
+    pub fn build(id: u32) -> Item {
+        Item { id, secret: 0 }
+    }
+
+    fn private_inner() {}
+
+    pub mod nested {
+        pub fn deep() -> bool {
+            true
+        }
+    }
+}
+
+mod private_mod {
+    pub fn invisible_outside() {}
+}
+"#,
+    );
+    write(
+        root,
+        "docs/project/rs.md",
+        "---\nwatches:\n  - \"rs/**\"\nhash_mode: surface\n---\n# Rust\n",
+    );
+
+    let out = bolis(root, &["skeleton", "rs/lib.rs", "--format", "json"]);
+    assert_eq!(out.status.code(), Some(0));
+    let joined = json(&out)["files"][0]["lines"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap())
+        .collect::<Vec<_>>()
+        .join("\n");
+
+    assert!(joined.contains("pub mod api"), "{joined}");
+    assert!(
+        joined.contains("pub struct Item { pub id: u32 }"),
+        "{joined}"
+    );
+    assert!(joined.contains("pub fn build(id: u32) -> Item"), "{joined}");
+    assert!(
+        joined.contains("pub mod nested { pub fn deep() -> bool }"),
+        "{joined}"
+    );
+    assert!(!joined.contains("secret"), "{joined}");
+    assert!(!joined.contains("private_inner"), "{joined}");
+    assert!(!joined.contains("invisible_outside"), "{joined}");
+
+    assert_eq!(
+        bolis(root, &["stamp", "docs/project/rs.md"]).status.code(),
+        Some(0)
+    );
+    assert_eq!(bolis(root, &["check"]).status.code(), Some(0));
+
+    // Changing signature inside inline pub mod triggers stale.
+    write(
+        root,
+        "rs/lib.rs",
+        r#"pub mod api {
+    pub struct Item {
+        pub id: u32,
+        secret: u32,
+    }
+
+    pub fn build(id: u64) -> Item {
+        Item { id: id as u32, secret: 0 }
+    }
+
+    pub mod nested {
+        pub fn deep() -> bool {
+            true
+        }
+    }
+}
+"#,
+    );
+    assert_eq!(bolis(root, &["check"]).status.code(), Some(1));
+}

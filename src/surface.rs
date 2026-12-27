@@ -1,3 +1,5 @@
+use std::collections::{BTreeMap, HashSet};
+
 use tree_sitter::{Node, Parser};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -582,18 +584,154 @@ fn go_embedded_exported(node: Node, ctx: &Ctx) -> bool {
 // ---------------------------------------------------------------------------
 
 fn extract_ts(root: Node, ctx: &Ctx) -> Vec<String> {
+    let locals = collect_ts_locals(root, ctx);
+    let mut emitted_locals: HashSet<String> = HashSet::new();
     let mut lines = Vec::new();
     let mut cursor = root.walk();
     for child in root.named_children(&mut cursor) {
-        if child.kind() != "export_statement" {
-            continue;
+        match child.kind() {
+            "export_statement" => {
+                extract_ts_export(child, ctx, &locals, &mut emitted_locals, &mut lines);
+            }
+            "expression_statement" => {
+                extract_cjs_export(child, ctx, &locals, &mut emitted_locals, &mut lines);
+            }
+            _ => {}
         }
-        extract_ts_export(child, ctx, &mut lines);
     }
     lines
 }
 
-fn extract_ts_export(node: Node, ctx: &Ctx, lines: &mut Vec<String>) {
+fn collect_ts_locals(root: Node, ctx: &Ctx) -> BTreeMap<String, Vec<String>> {
+    let mut locals: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut cursor = root.walk();
+    for child in root.named_children(&mut cursor) {
+        match child.kind() {
+            "type_alias_declaration" => {
+                if let Some(name) = child.child_by_field_name("name") {
+                    let rendered = finalize_line(render_filtered(child, ctx, &[], &[]));
+                    if !rendered.is_empty() {
+                        locals
+                            .entry(trim_text(name, ctx))
+                            .or_default()
+                            .push(rendered);
+                    }
+                }
+            }
+            "interface_declaration" => {
+                if let Some(name) = child.child_by_field_name("name") {
+                    let rendered = finalize_line(render_ts_interface(child, ctx));
+                    if !rendered.is_empty() {
+                        locals
+                            .entry(trim_text(name, ctx))
+                            .or_default()
+                            .push(rendered);
+                    }
+                }
+            }
+            "enum_declaration" => {
+                if let Some(name) = child.child_by_field_name("name") {
+                    let rendered = finalize_line(render_ts_enum(child, ctx));
+                    if !rendered.is_empty() {
+                        locals
+                            .entry(trim_text(name, ctx))
+                            .or_default()
+                            .push(rendered);
+                    }
+                }
+            }
+            "class_declaration" | "abstract_class_declaration" => {
+                if let Some(name) = child.child_by_field_name("name") {
+                    let rendered = finalize_line(render_ts_class(child, ctx));
+                    if !rendered.is_empty() {
+                        locals
+                            .entry(trim_text(name, ctx))
+                            .or_default()
+                            .push(rendered);
+                    }
+                }
+            }
+            "function_declaration" | "generator_function_declaration" | "function_signature" => {
+                if let Some(name) = child.child_by_field_name("name") {
+                    let rendered =
+                        finalize_line(render_filtered(child, ctx, &["statement_block"], &["body"]));
+                    if !rendered.is_empty() {
+                        locals
+                            .entry(trim_text(name, ctx))
+                            .or_default()
+                            .push(rendered);
+                    }
+                }
+            }
+            "lexical_declaration" | "variable_declaration" => {
+                let keyword = ts_var_keyword(child);
+                let mut inner = child.walk();
+                for decl in child.named_children(&mut inner) {
+                    if decl.kind() != "variable_declarator" {
+                        continue;
+                    }
+                    let Some(name_node) = decl.child_by_field_name("name") else {
+                        continue;
+                    };
+                    if name_node.kind() != "identifier" {
+                        continue;
+                    }
+                    if let Some(rendered) = render_ts_variable_declarator(&keyword, decl, ctx) {
+                        locals
+                            .entry(trim_text(name_node, ctx))
+                            .or_default()
+                            .push(finalize_line(rendered));
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    locals
+}
+
+fn emit_ts_local(
+    name: &str,
+    locals: &BTreeMap<String, Vec<String>>,
+    emitted: &mut HashSet<String>,
+    lines: &mut Vec<String>,
+) {
+    if !emitted.insert(name.to_string()) {
+        return;
+    }
+    if let Some(decls) = locals.get(name) {
+        for decl in decls {
+            if !decl.is_empty() {
+                lines.push(decl.clone());
+            }
+        }
+    }
+}
+
+fn render_ts_callable_signature(node: Node, ctx: &Ctx) -> String {
+    let mut parts = Vec::new();
+    if let Some(type_params) = node.child_by_field_name("type_parameters") {
+        collect_tokens(type_params, ctx, &mut parts);
+    }
+    if let Some(params) = node.child_by_field_name("parameters") {
+        collect_tokens(params, ctx, &mut parts);
+    } else if let Some(param) = node.child_by_field_name("parameter") {
+        let rendered = render_filtered(param, ctx, &[], &[]);
+        parts.push(format!("({rendered})"));
+    }
+    if let Some(return_type) = node.child_by_field_name("return_type") {
+        collect_tokens(return_type, ctx, &mut parts);
+    }
+    join_tokens(&parts)
+}
+
+fn extract_ts_export(
+    node: Node,
+    ctx: &Ctx,
+    locals: &BTreeMap<String, Vec<String>>,
+    emitted_locals: &mut HashSet<String>,
+    lines: &mut Vec<String>,
+) {
     let is_default = has_direct_token(node, "default");
     let prefix = if is_default {
         "export default "
@@ -640,10 +778,188 @@ fn extract_ts_export(node: Node, ctx: &Ctx, lines: &mut Vec<String>) {
         return;
     }
 
-    // Re-export or export default expression.
+    // Re-export from another module (e.g. `export { Foo } from "./bar"`).
+    if node.child_by_field_name("source").is_some() {
+        let rendered = render_filtered(node, ctx, &["statement_block"], &["body"]);
+        if !rendered.is_empty() {
+            lines.push(finalize_line(rendered));
+        }
+        return;
+    }
+
+    // Deferred local export clause (e.g. `export { compute, format as fmt }`).
+    let mut cursor = node.walk();
+    for child in node.named_children(&mut cursor) {
+        if child.kind() == "export_clause" {
+            let mut inner = child.walk();
+            for spec in child.named_children(&mut inner) {
+                if spec.kind() == "export_specifier"
+                    && let Some(name) = spec.child_by_field_name("name")
+                {
+                    emit_ts_local(&trim_text(name, ctx), locals, emitted_locals, lines);
+                }
+            }
+            let rendered = render_filtered(node, ctx, &["statement_block"], &["body"]);
+            if !rendered.is_empty() {
+                lines.push(finalize_line(rendered));
+            }
+            return;
+        }
+    }
+
+    // Default export of an expression or local identifier (e.g. `export default entry`).
+    if is_default && let Some(value) = node.child_by_field_name("value") {
+        match value.kind() {
+            "identifier" => {
+                let ident = trim_text(value, ctx);
+                emit_ts_local(&ident, locals, emitted_locals, lines);
+                lines.push(finalize_line(format!("export default {ident}")));
+                return;
+            }
+            "arrow_function" | "function_expression" | "generator_function" => {
+                let sig = render_ts_callable_signature(value, ctx);
+                if !sig.is_empty() {
+                    lines.push(finalize_line(format!("export default {sig}")));
+                }
+                return;
+            }
+            "class" => {
+                let rendered = render_ts_class(value, ctx);
+                if !rendered.is_empty() {
+                    lines.push(finalize_line(format!("export default {rendered}")));
+                }
+                return;
+            }
+            _ => {}
+        }
+    }
+
     let rendered = render_filtered(node, ctx, &["statement_block"], &["body"]);
     if !rendered.is_empty() {
         lines.push(finalize_line(rendered));
+    }
+}
+
+fn extract_cjs_export(
+    stmt: Node,
+    ctx: &Ctx,
+    locals: &BTreeMap<String, Vec<String>>,
+    emitted_locals: &mut HashSet<String>,
+    lines: &mut Vec<String>,
+) {
+    let mut cursor = stmt.walk();
+    let Some(expr) = stmt
+        .named_children(&mut cursor)
+        .find(|child| child.kind() == "assignment_expression")
+    else {
+        return;
+    };
+    let Some(left) = expr.child_by_field_name("left") else {
+        return;
+    };
+    let Some(right) = expr.child_by_field_name("right") else {
+        return;
+    };
+    let left_text = render_filtered(left, ctx, &[], &[]);
+    let is_cjs = left_text == "module.exports"
+        || left_text.starts_with("module.exports.")
+        || left_text.starts_with("exports.");
+    if !is_cjs {
+        return;
+    }
+
+    match right.kind() {
+        "identifier" => {
+            let ident = trim_text(right, ctx);
+            emit_ts_local(&ident, locals, emitted_locals, lines);
+            lines.push(finalize_line(format!("{left_text} = {ident}")));
+        }
+        "arrow_function" | "function_expression" | "generator_function" => {
+            let sig = render_ts_callable_signature(right, ctx);
+            if !sig.is_empty() {
+                lines.push(finalize_line(format!("{left_text} = {sig}")));
+            }
+        }
+        "class" => {
+            let rendered = render_ts_class(right, ctx);
+            if !rendered.is_empty() {
+                lines.push(finalize_line(format!("{left_text} = {rendered}")));
+            }
+        }
+        "object" => {
+            let mut members = Vec::new();
+            let mut inner = right.walk();
+            for member in right.named_children(&mut inner) {
+                if is_comment_kind(member.kind()) {
+                    continue;
+                }
+                match member.kind() {
+                    "shorthand_property_identifier" => {
+                        let name = trim_text(member, ctx);
+                        if !name.is_empty() {
+                            emit_ts_local(&name, locals, emitted_locals, lines);
+                            members.push(name);
+                        }
+                    }
+                    "pair" => {
+                        let Some(key_node) = member.child_by_field_name("key") else {
+                            continue;
+                        };
+                        let key = trim_text(key_node, ctx);
+                        if key.is_empty() {
+                            continue;
+                        }
+                        if let Some(val) = member.child_by_field_name("value") {
+                            match val.kind() {
+                                "identifier" => {
+                                    let ident = trim_text(val, ctx);
+                                    emit_ts_local(&ident, locals, emitted_locals, lines);
+                                    members.push(format!("{key}: {ident}"));
+                                }
+                                "arrow_function" | "function_expression" | "generator_function" => {
+                                    let sig = render_ts_callable_signature(val, ctx);
+                                    if !sig.is_empty() {
+                                        members.push(format!("{key}: {sig}"));
+                                    } else {
+                                        members.push(key);
+                                    }
+                                }
+                                "class" => {
+                                    let rendered = render_ts_class(val, ctx);
+                                    if !rendered.is_empty() {
+                                        members.push(format!("{key}: {rendered}"));
+                                    } else {
+                                        members.push(key);
+                                    }
+                                }
+                                _ => members.push(key),
+                            }
+                        } else {
+                            members.push(key);
+                        }
+                    }
+                    "method_definition" => {
+                        let rendered =
+                            render_filtered(member, ctx, &["statement_block"], &["body"]);
+                        if !rendered.is_empty() {
+                            members.push(rendered);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            if members.is_empty() {
+                lines.push(finalize_line(format!("{left_text} = {{}}")));
+            } else {
+                lines.push(finalize_line(format!(
+                    "{left_text} = {{ {} }}",
+                    members.join("; ")
+                )));
+            }
+        }
+        _ => {
+            lines.push(finalize_line(left_text));
+        }
     }
 }
 
@@ -781,57 +1097,55 @@ fn render_ts_class(node: Node, ctx: &Ctx) -> String {
     }
 }
 
-fn render_ts_variables(node: Node, ctx: &Ctx) -> Vec<String> {
-    let keyword = {
-        let mut found = "const".to_string();
-        let mut cursor = node.walk();
-        for child in node.children(&mut cursor) {
-            let kind = child.kind();
-            if matches!(kind, "const" | "let" | "var") {
-                found = kind.to_string();
-                break;
-            }
+fn ts_var_keyword(node: Node) -> String {
+    let mut cursor = node.walk();
+    for child in node.children(&mut cursor) {
+        let kind = child.kind();
+        if matches!(kind, "const" | "let" | "var") {
+            return kind.to_string();
         }
-        found
-    };
+    }
+    "const".to_string()
+}
+
+fn render_ts_variable_declarator(keyword: &str, child: Node, ctx: &Ctx) -> Option<String> {
+    let mut pieces = Vec::new();
+    pieces.push(keyword.to_string());
+    if let Some(name) = child.child_by_field_name("name") {
+        collect_tokens(name, ctx, &mut pieces);
+    }
+    if let Some(type_node) = child.child_by_field_name("type") {
+        collect_tokens(type_node, ctx, &mut pieces);
+    }
+    if let Some(value) = child.child_by_field_name("value")
+        && matches!(
+            value.kind(),
+            "arrow_function" | "function_expression" | "generator_function"
+        )
+    {
+        let signature = render_ts_callable_signature(value, ctx);
+        if !signature.is_empty() {
+            pieces.push("=".to_string());
+            pieces.push(signature);
+        }
+    }
+    let rendered = join_tokens(&pieces);
+    if rendered.is_empty() {
+        None
+    } else {
+        Some(rendered)
+    }
+}
+
+fn render_ts_variables(node: Node, ctx: &Ctx) -> Vec<String> {
+    let keyword = ts_var_keyword(node);
     let mut out = Vec::new();
     let mut cursor = node.walk();
     for child in node.named_children(&mut cursor) {
         if child.kind() != "variable_declarator" {
             continue;
         }
-        let mut pieces = Vec::new();
-        pieces.push(keyword.clone());
-        if let Some(name) = child.child_by_field_name("name") {
-            collect_tokens(name, ctx, &mut pieces);
-        }
-        if let Some(type_node) = child.child_by_field_name("type") {
-            collect_tokens(type_node, ctx, &mut pieces);
-        }
-        if let Some(value) = child.child_by_field_name("value") {
-            match value.kind() {
-                "arrow_function" | "function_expression" | "generator_function" => {
-                    let mut value_parts = Vec::new();
-                    if let Some(params) = value.child_by_field_name("parameters") {
-                        collect_tokens(params, ctx, &mut value_parts);
-                    } else if let Some(param) = value.child_by_field_name("parameter") {
-                        let rendered = render_filtered(param, ctx, &[], &[]);
-                        value_parts.push(format!("({rendered})"));
-                    }
-                    if let Some(return_type) = value.child_by_field_name("return_type") {
-                        collect_tokens(return_type, ctx, &mut value_parts);
-                    }
-                    let signature = join_tokens(&value_parts);
-                    if !signature.is_empty() {
-                        pieces.push("=".to_string());
-                        pieces.push(signature);
-                    }
-                }
-                _ => {}
-            }
-        }
-        let rendered = join_tokens(&pieces);
-        if !rendered.is_empty() {
+        if let Some(rendered) = render_ts_variable_declarator(&keyword, child, ctx) {
             out.push(rendered);
         }
     }
@@ -843,15 +1157,32 @@ fn render_ts_variables(node: Node, ctx: &Ctx) -> Vec<String> {
 // ---------------------------------------------------------------------------
 
 fn extract_rust(root: Node, ctx: &Ctx) -> Vec<String> {
+    extract_rust_items(root, ctx)
+}
+
+fn extract_rust_items(container: Node, ctx: &Ctx) -> Vec<String> {
     let mut lines = Vec::new();
-    let mut cursor = root.walk();
-    for child in root.named_children(&mut cursor) {
+    let mut cursor = container.walk();
+    for child in container.named_children(&mut cursor) {
         match child.kind() {
             "mod_item" => {
                 if rust_is_public(child) {
-                    let rendered = render_filtered(child, ctx, &["declaration_list"], &["body"]);
-                    if !rendered.is_empty() {
-                        lines.push(finalize_line(rendered));
+                    let header = render_filtered(child, ctx, &["declaration_list"], &["body"]);
+                    if header.is_empty() {
+                        continue;
+                    }
+                    if let Some(body) = child.child_by_field_name("body") {
+                        let inner = extract_rust_items(body, ctx);
+                        if inner.is_empty() {
+                            lines.push(finalize_line(format!("{header} {{}}")));
+                        } else {
+                            lines.push(finalize_line(format!(
+                                "{header} {{ {} }}",
+                                inner.join("; ")
+                            )));
+                        }
+                    } else {
+                        lines.push(finalize_line(header));
                     }
                 }
             }

@@ -2,8 +2,8 @@ id: HSH-SURF-001
 domain: hashing
 title: Surface mode extracts structural declarations and falls back to raw mode on syntax errors
 status: validated
-rev: 3
-validated_hash: e3b4b1ac
+rev: 4
+validated_hash: 1fd3c056
 glossary_hash: c983bb12
 statement: Surface mode uses Tree-sitter to extract structural contract declarations from watched files. Surface mode excludes function bodies, method bodies, private implementation details and comments. Supported languages are Go, TypeScript, TSX, JavaScript, Rust and Zig. Binary files are excluded in surface mode. Non-binary files with other extensions, such as .yml, .yaml, .json, .sql and .toml, fall back to raw mode leaf hashing with the raw leaf payload prefix. When a Tree-sitter parse tree contains ERROR or MISSING nodes, bolis falls back to raw mode leaf hashing with the raw leaf payload prefix for that file and emits a non-fatal warning. The document Merkle root header keeps hash_mode surface.
 terms:
@@ -15,9 +15,9 @@ invariants:
   - id: HSH-SURF-001.I1
     text: Go extraction covers the package clause, exported types, generic type parameters, structs with exported fields, exported embedded types and tags, interfaces, exported const and var names with explicit types, and exported function and method signatures with receiver, name, parameters and return types.
   - id: HSH-SURF-001.I2
-    text: TypeScript, TSX and JavaScript extraction covers export and export default declarations, re-exports, types, interfaces, enums, classes with public member signatures (public by default unless private, protected or
+    text: TypeScript, TSX and JavaScript extraction covers direct exports, deferred local exports, default exports, re-exports, CommonJS module.exports and exports properties, and public class members.
   - id: HSH-SURF-001.I3
-    text: Rust extraction covers pub, pub(crate), pub(super) and pub(in ...) modules, structs with pub fields, enums, traits, type aliases, pub const and pub static items, pub functions, impl pub method signatures and impl Trait for Type method signatures without bodies.
+    text: Rust extraction covers pub modules, inline pub mod blocks, pub structs, enums, traits, type aliases, pub const and static items, pub functions and impl signatures.
   - id: HSH-SURF-001.I4
     text: Zig extraction covers pub const and pub var declarations, pub structs, enums, unions and their fields, and pub fn signatures without bodies.
   - id: HSH-SURF-001.I5
@@ -45,6 +45,18 @@ scenarios:
     given: A TypeScript file changes only the body of an exported arrow function const.
     when: bolis runs check.
     then: the code hash stays the same and bolis check exits with code 0.
+  - id: HSH-SURF-001.S6
+    given: A TypeScript file declares a local function and exports it with export { f } or export default f.
+    when: The function signature changes and bolis runs check.
+    then: The code hash changes and bolis check exits with code 1 with status stale.
+  - id: HSH-SURF-001.S7
+    given: A JavaScript file exports functions through module.exports or exports properties.
+    when: An exported function signature changes and bolis runs check.
+    then: The code hash changes and bolis check exits with code 1 with status stale.
+  - id: HSH-SURF-001.S8
+    given: A Rust file defines a pub function inside an inline pub mod block.
+    when: The pub function signature changes and bolis runs check.
+    then: The code hash changes and bolis check exits with code 1 with status stale.
 errors:
   - id: HSH-SURF-001.E1
     when: A Tree-sitter parse tree contains ERROR or MISSING nodes.

@@ -52,6 +52,10 @@ jobs:
         with:
           path: artifacts
           merge-multiple: true
+      - name: Generate SHA256SUMS
+        run: |
+          set -euo pipefail
+          (cd artifacts && sha256sum *.tar.gz > SHA256SUMS)
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -60,7 +64,7 @@ jobs:
         run: |
           set -euo pipefail
           if gh release view "${TAG}" --repo "${REPOSITORY}" >/dev/null 2>&1; then
-            gh release upload "${TAG}" artifacts/*.tar.gz --clobber --repo "${REPOSITORY}"
+            gh release upload "${TAG}" artifacts/*.tar.gz artifacts/SHA256SUMS --clobber --repo "${REPOSITORY}"
           else
-            gh release create "${TAG}" artifacts/*.tar.gz --title "${TAG}" --generate-notes --repo "${REPOSITORY}"
+            gh release create "${TAG}" artifacts/*.tar.gz artifacts/SHA256SUMS --title "${TAG}" --generate-notes --repo "${REPOSITORY}"
           fi

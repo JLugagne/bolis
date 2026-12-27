@@ -43,7 +43,7 @@ curl -fsSL https://raw.githubusercontent.com/JLugagne/bolis/main/scripts/install
 bolis --help
 ```
 
-The script detects Linux `x86_64` or `aarch64`, downloads the matching GitHub Release archive and installs `bolis` to `~/.local/bin/bolis`. Customize with `BOLIS_INSTALL_DIR=/usr/local/bin` or pin a version with `BOLIS_VERSION=0.1.1`.
+The script detects Linux `x86_64` or `aarch64`, downloads the matching GitHub Release archive, verifies its SHA-256 checksum against `SHA256SUMS`, and installs `bolis` to `~/.local/bin/bolis`. Customize with `BOLIS_INSTALL_DIR=/usr/local/bin` or pin a release in CI with `BOLIS_VERSION=0.1.2`.
 
 Download and extract an archive manually if you prefer:
 
@@ -137,6 +137,21 @@ make lint-doc
 ```
 
 Start at [docs/project/INDEX.md](docs/project/INDEX.md) to navigate the repository ([CORE-ENGINE.md](docs/project/CORE-ENGINE.md), [CLI-COMMANDS.md](docs/project/CLI-COMMANDS.md), and [DEVELOPMENT.md](docs/project/DEVELOPMENT.md)).
+
+### Pre-commit hook
+
+`bolis` does not manage Git hooks automatically. To gate commits locally with [pre-commit](https://pre-commit.com/), add a local hook in `.pre-commit-config.yaml`:
+
+```yaml
+repos:
+  - repo: local
+    hooks:
+      - id: bolis-check
+        name: bolis check
+        entry: bolis check
+        language: system
+        pass_filenames: false
+```
 
 ## Commands
 

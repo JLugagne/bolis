@@ -36,11 +36,30 @@ case "$VERSION" in
 esac
 
 archive="bolis-${target}.tar.gz"
+checksums="SHA256SUMS"
 tmp_dir="$(mktemp -d)"
 trap 'rm -rf "$tmp_dir"' EXIT
 
 echo "Downloading ${base_url}/${archive}"
 curl -fsSL "${base_url}/${archive}" -o "${tmp_dir}/${archive}"
+echo "Downloading ${base_url}/${checksums}"
+curl -fsSL "${base_url}/${checksums}" -o "${tmp_dir}/${checksums}"
+
+expected_line="$(grep -E "[[:space:]]${archive}\$" "${tmp_dir}/${checksums}" || true)"
+if [ -z "${expected_line}" ]; then
+  echo "checksum entry for ${archive} not found in ${checksums}" >&2
+  exit 1
+fi
+printf '%s\n' "${expected_line}" > "${tmp_dir}/expected.sha256"
+if command -v sha256sum >/dev/null 2>&1; then
+  (cd "${tmp_dir}" && sha256sum -c expected.sha256)
+elif command -v shasum >/dev/null 2>&1; then
+  (cd "${tmp_dir}" && shasum -a 256 -c expected.sha256)
+else
+  echo "sha256sum or shasum is required to verify ${archive}" >&2
+  exit 1
+fi
+
 tar -xzf "${tmp_dir}/${archive}" -C "${tmp_dir}"
 mkdir -p "${INSTALL_DIR}"
 install -m 0755 "${tmp_dir}/bolis" "${INSTALL_DIR}/bolis"
