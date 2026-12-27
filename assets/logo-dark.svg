@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="620" viewBox="0 0 1100 620" role="img" aria-label="bolis logo">
+  <title>bolis</title>
+  <!-- Emblem -->
+  <g fill="none">
+    <circle cx="300" cy="112" r="20" stroke="#D8A548" stroke-width="8"/>
+    <rect x="296" y="130" width="8" height="308" fill="#D8A548"/>
+    <path d="M300 532 L324 436 L276 436 Z" fill="#D8A548"/>
+  </g>
+  <g fill="#FFFFFF" stroke="#FFFFFF" stroke-width="4" stroke-linejoin="round">
+    <!-- Upper row -->
+    <polygon points="124,175 289,175 289,245 132,245"/>
+    <polygon points="311,175 476,175 468,245 311,245"/>
+    <!-- Middle row -->
+    <polygon points="139,262 289,262 289,320 152,320"/>
+    <polygon points="311,262 461,262 448,320 311,320"/>
+    <!-- Lower row -->
+    <polygon points="158,337 289,337 289,402 190,402"/>
+    <polygon points="311,337 442,337 410,402 311,402"/>
+  </g>
+  <!-- Wordmark -->
+  <text x="558" y="350" fill="#FFFFFF" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="200" font-weight="700" letter-spacing="-4">bolis</text>
+  <text x="566" y="456" fill="#9A9A9A" font-family="'Noto Serif', Georgia, 'Times New Roman', serif" font-size="74" font-style="italic">βολίς</text>
+</svg>

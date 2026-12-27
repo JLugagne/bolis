@@ -1,3 +1,11 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="assets/logo-light.svg">
+    <img alt="bolis logo" src="assets/logo-light.svg" width="520">
+  </picture>
+</p>
+
 # bolis
 
 `bolis` is a deterministic, language-agnostic command-line tool implemented in Rust. It keeps lightweight discovery documents in `docs/project` synchronized with repository structure and public code surfaces. It provides freshness enforcement and a structural skeleton. It is not a business specification engine, traceability engine, API documentation generator or vector index.
