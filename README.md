@@ -4,9 +4,31 @@
 
 ## Quick start
 
-Prerequisites: Docker with the Compose plugin. Rust is not required on the host.
+### Install a prebuilt binary (Linux)
 
-Clone the repository, build the release binary inside Docker and install it on your `PATH`:
+Install the latest release with the install script:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/JLugagne/bolis/main/scripts/install.sh | sh
+bolis --help
+```
+
+The script detects Linux `x86_64` or `aarch64`, downloads the matching GitHub Release archive and installs `bolis` to `~/.local/bin/bolis`. Customize with `BOLIS_INSTALL_DIR=/usr/local/bin` or pin a version with `BOLIS_VERSION=0.1.1`.
+
+Download and extract an archive manually if you prefer:
+
+```bash
+mkdir -p ~/.local/bin
+curl -fsSL https://github.com/JLugagne/bolis/releases/latest/download/bolis-x86_64-unknown-linux-gnu.tar.gz \
+  | tar -xz -C ~/.local/bin
+bolis --help
+```
+
+Use `bolis-aarch64-unknown-linux-gnu.tar.gz` on ARM64 Linux.
+
+### Build from source with Docker
+
+Prerequisites: Docker with the Compose plugin. Rust is not required on the host.
 
 ```bash
 git clone https://github.com/JLugagne/bolis.git

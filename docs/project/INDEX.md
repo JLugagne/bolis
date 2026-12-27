@@ -5,7 +5,7 @@ watches:
   - "docs/specs/**"
 ignore:
   - "docs/specs/**"
-code_hash: sha256:230771f55734672c64cbe483ea05fb43d056781f5b095a6face161d8eb5e8513
+code_hash: sha256:bec0034116e8b7edf07a1639324c09fc513afbf040c0d86b47b5aa03e359e9f9
 ---
 # bolis project index
 

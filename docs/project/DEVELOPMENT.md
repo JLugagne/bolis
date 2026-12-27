@@ -5,7 +5,7 @@ watches:
   - "Makefile"
   - "scripts/**"
   - ".github/**"
-code_hash: sha256:462644ae2722e7339e9d027ba6293591044dc1870c38d80ec5a7adb74023bdff
+code_hash: sha256:ac3b9722e2c52bc5e0525cf2273296e2f47c3a95fc7ca109e6345e6c26290634
 ---
 # Development workflow
 
@@ -68,6 +68,10 @@ When public code changes:
 `.github/workflows/dependabot-automerge.yml` runs after a successful CI workflow run for a Dependabot pull request. It approves the pull request, squash-merges it and deletes the branch. It then dispatches the auto-tag workflow because pushes made with `GITHUB_TOKEN` do not trigger push workflows.
 
 `.github/workflows/auto-tag.yml` creates the `v<version>` tag from `Cargo.toml` on `main` when the tag does not exist yet. Bump the package version in `Cargo.toml` to create the next release tag.
+
+`.github/workflows/release.yml` builds prebuilt Linux binaries for `x86_64-unknown-linux-gnu` and `aarch64-unknown-linux-gnu` on native GitHub runners and publishes them as GitHub Release archives named `bolis-<target>.tar.gz`. The auto-tag workflow dispatches the release workflow when a tag has no release yet.
+
+`scripts/install.sh` downloads the matching archive from the latest GitHub Release and installs `bolis` to `BOLIS_INSTALL_DIR` (default `~/.local/bin`). `BOLIS_VERSION` pins a specific release version.
 
 ## Agent skill
 
