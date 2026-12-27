@@ -6,7 +6,7 @@ watches:
   - "scripts/**"
   - ".github/**"
 hash_mode: raw
-code_hash: sha256:643f62a4e1e8c529dc743f1b06eb15c8a0fcc48c20301ee6763870a526270940
+code_hash: sha256:a077f6f3b254ee1f8577ebb23cba6bcf6a522dfdf8eccdc77018e84b73c5d788
 ---
 # Development workflow
 
@@ -14,7 +14,7 @@ Docker-first build, test, documentation lint, CI, Dependabot automation, and rel
 
 ## Key files
 
-- `Dockerfile` — multi-stage build (Rust + Tree-sitter C compilers builder stage; minimal Debian + Git runtime stage).
+- `Dockerfile` — multi-stage build (Rust + Tree-sitter C compilers `builder`, Debian + Git `runtime`, and minimal `gcr.io/distroless/cc-debian12:nonroot` `distroless` for CI).
 - `compose.yaml` — defines the `builder` service (used by `Makefile`) and the `bolis` runtime service.
 - `Makefile` — primary developer commands (`build`, `test`, `coverage`, `check`, `fmt`, `clippy`, `lint-doc`, `run`).
 - `.dockerignore` — excludes Git metadata, CI files, docs, and local caches from the Docker build context.
@@ -47,7 +47,7 @@ Shared Cargo registry and target caches persist in the gitignored `.docker-cache
 
 ## CI & release automation
 
-- `.github/workflows/ci.yml` runs `fmt`, `clippy`, `test`, `lint-doc`, and a Docker image build.
+- `.github/workflows/ci.yml` runs `fmt`, `clippy`, `test`, `lint-doc`, and builds both `runtime` and `distroless` Docker images (smoke-testing `bolis check` on `distroless`).
 - `.github/dependabot.yml` updates Cargo, Docker, and GitHub Actions with a 3-day cooldown (CVE updates bypass cooldown; Cargo minor/patch grouped as `deps(scope)`).
 - `.github/workflows/dependabot-automerge.yml` approves and squash-merges Dependabot PRs after CI passes, then dispatches `.github/workflows/auto-tag.yml` (needed because `GITHUB_TOKEN` pushes do not trigger push workflows).
-- `.github/workflows/auto-tag.yml` tags `v<version>` from `Cargo.toml` on `main` and dispatches `.github/workflows/release.yml` to build and publish `bolis-<target>.tar.gz` archives and `SHA256SUMS` on native Linux runners.
+- `.github/workflows/auto-tag.yml` tags `v<version>` from `Cargo.toml` on `main` and dispatches `.github/workflows/release.yml` to publish `bolis-<target>.tar.gz` + `SHA256SUMS` and multi-arch `distroless` images (`ghcr.io/jlugagne/bolis:latest` and `:v<version>`).

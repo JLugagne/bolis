@@ -56,6 +56,66 @@ bolis --help
 
 Use `bolis-aarch64-unknown-linux-gnu.tar.gz` on ARM64 Linux.
 
+### Use in a CI pipeline
+
+`bolis check` reads only the filesystem and never invokes Git, so it works out of the box with shallow clones (`fetch-depth: 1`). Pin a specific release tag (`v0.1.2`) in CI for reproducible builds.
+
+#### Option 1 — Distroless container image (recommended)
+
+Multi-arch (`linux/amd64`, `linux/arm64`) distroless images (`gcr.io/distroless/cc-debian12:nonroot`, ~32 MB, no shell) are published to GitHub Container Registry on every release as `:latest` and `:vX.Y.Z`:
+
+```bash
+docker run --rm -v "$PWD:/workspace" ghcr.io/jlugagne/bolis:v0.1.2 check --format md
+```
+
+**GitHub Actions:**
+
+```yaml
+jobs:
+  lint-doc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check project docs
+        run: docker run --rm -v "$PWD:/workspace" ghcr.io/jlugagne/bolis:v0.1.2 check --format md
+```
+
+**Multi-stage Dockerfile / custom CI image:**
+
+```dockerfile
+COPY --from=ghcr.io/jlugagne/bolis:v0.1.2 /usr/local/bin/bolis /usr/local/bin/bolis
+```
+
+> The distroless image is built for pure filesystem commands (`check`, `skeleton`, `init`, `skill`) and has no shell. For shell-based CI runners (such as GitLab CI `image:`) use Option 2 below, or build the `runtime` target (which includes Git for `bolis diff`).
+
+#### Option 2 — Pinned Linux binary (no Docker required)
+
+Use the installer script with `BOLIS_VERSION` pinned — it downloads the release archive and verifies its SHA-256 against `SHA256SUMS`:
+
+**GitHub Actions:**
+
+```yaml
+- name: Install bolis
+  env:
+    BOLIS_VERSION: "0.1.2"
+    BOLIS_INSTALL_DIR: /usr/local/bin
+  run: curl -fsSL https://raw.githubusercontent.com/JLugagne/bolis/v0.1.2/scripts/install.sh | sh
+- name: Check project docs
+  run: bolis check --format md
+```
+
+**GitLab CI:**
+
+```yaml
+lint-doc:
+  image: debian:bookworm-slim
+  before_script:
+    - apt-get update && apt-get install -y --no-install-recommends curl ca-certificates
+    - BOLIS_VERSION=0.1.2 BOLIS_INSTALL_DIR=/usr/local/bin sh -c "$(curl -fsSL https://raw.githubusercontent.com/JLugagne/bolis/v0.1.2/scripts/install.sh)"
+  script:
+    - bolis check --format md
+```
+
 ### Build from source with Docker
 
 Prerequisites: Docker with the Compose plugin. Rust is not required on the host.

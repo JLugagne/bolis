@@ -23,3 +23,5 @@ jobs:
       - name: lint-doc
         run: cargo run --quiet --release -- check
       - run: docker build --target runtime -t bolis-ci .
+      - run: docker build --target distroless -t bolis-distroless .
+      - run: docker run --rm -v "$PWD:/workspace" bolis-distroless check

@@ -28,3 +28,15 @@ COPY --from=builder /workspace/target/release/bolis /usr/local/bin/bolis
 WORKDIR /workspace
 ENTRYPOINT ["bolis"]
 CMD ["--help"]
+
+FROM gcr.io/distroless/cc-debian12:nonroot AS distroless
+
+LABEL org.opencontainers.image.source="https://github.com/JLugagne/bolis"
+LABEL org.opencontainers.image.description="Deterministic freshness enforcement and structural skeleton for repository discovery documents"
+LABEL org.opencontainers.image.licenses="MIT"
+
+COPY --from=builder /workspace/target/release/bolis /usr/local/bin/bolis
+
+WORKDIR /workspace
+ENTRYPOINT ["/usr/local/bin/bolis"]
+CMD ["--help"]
