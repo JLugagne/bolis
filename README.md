@@ -18,7 +18,7 @@ AI coding agents routinely spend 5–10 turns running `ls`, `find`, and `grep` a
 
 `bolis` solves both halves of the problem:
 
-- **Fast agent navigation (`docs/project/`):** organize repository topology into a tiny `INDEX.md` routing table plus concise atomic sheets (50–80 lines each) covering entrypoints, wiring, shared primitives, and local commands.
+- **Fast agent navigation (`docs/project/`):** organize repository topology into a tiny `INDEX.md` routing table plus concise atomic sheets (50–80 lines each) covering entrypoints, wiring, shared primitives, and local commands. `bolis check` emits a non-blocking `doc_too_long` warning above 90 lines so sheets stay small and scannable.
 - **Mechanical freshness enforcement (`check`, `diff`, `stamp`):** each document declares the globs it watches and stores a `code_hash`. In `surface` mode, Tree-sitter hashes only public declarations (Go, TypeScript, TSX, JavaScript, Rust, Zig) — so internal refactors and comments never cause noise, while real contract or topology changes immediately flag the affected sheet in CI.
 - **Automatic path-reference verification:** every backticked repo path and relative Markdown link in `docs/project/` is checked against the filesystem, catching broken links before they mislead an agent.
 - **On-demand public skeletons (`skeleton`):** agents inspect exported types, interfaces, and function signatures without loading implementation bodies — keeping discovery docs compact and free of duplicated signatures.
@@ -91,6 +91,9 @@ make build
 
 # Run the test suite.
 make test
+
+# Run the LLVM test coverage report.
+make coverage
 
 # Check formatting and lints.
 make fmt

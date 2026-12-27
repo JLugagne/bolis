@@ -2,10 +2,10 @@ id: CLI-CHECK-001
 domain: cli
 title: Check validates documents with a pure filesystem operation
 status: validated
-rev: 3
-validated_hash: 40d5917a
+rev: 4
+validated_hash: 662f08ca
 glossary_hash: 6a0d4b42
-statement: bolis check validates every Markdown document discovered recursively under docs_dir, or only the specified document paths. Explicit document paths must exist and stay inside the repository root. bolis check is a pure filesystem operation and works without .git and in a shallow clone. For each document, bolis check validates frontmatter syntax, verifies non-empty watch matches and recomputes code_hash on managed documents, and verifies path references on all documents when check_references is true. The JSON output contains ok, docs sorted lexicographically by path, and warnings. Each docs entry gives path, status, hash_mode, stored_hash, computed_hash, matched_files and broken_refs. status is one of ok, stale, uninitialized, empty_watch, invalid_frontmatter or unmanaged. ok is false when any document has a failing status or a non-empty broken_refs array.
+statement: bolis check validates every Markdown document discovered recursively under docs_dir, or only the specified document paths. Explicit document paths must exist and stay inside the repository root. bolis check is a pure filesystem operation and works without .git and in a shallow clone. For each document, bolis check validates frontmatter syntax, verifies non-empty watch matches and recomputes code_hash on managed documents, and verifies path references on all documents when check_references is true. When a checked document contains more than 90 lines, bolis check adds a doc_too_long warning to warnings without a validation failure. The JSON output contains ok, docs sorted lexicographically by path, and warnings. Each docs entry gives path, status, hash_mode, stored_hash, computed_hash, matched_files and broken_refs. status is one of ok, stale, uninitialized, empty_watch, invalid_frontmatter or unmanaged. ok is false when any document has a failing status or a non-empty broken_refs array.
 terms:
   - Exit code
 invariants:
@@ -19,6 +19,8 @@ invariants:
     text: status is one of ok, stale, uninitialized, empty_watch, invalid_frontmatter or unmanaged. Each broken_refs entry contains line and ref. Each warnings entry contains path, code and message.
   - id: CLI-CHECK-001.I5
     text: Top-level ok is false and exit code is 1 when any document has status stale, uninitialized, empty_watch or invalid_frontmatter, or has one or more broken_refs.
+  - id: CLI-CHECK-001.I6
+    text: When a checked document has more than 90 lines, bolis check emits a doc_too_long warning and does not fail validation.
 scenarios:
   - id: CLI-CHECK-001.S1
     given: A repository has no .git directory.
@@ -36,6 +38,10 @@ scenarios:
     given: A managed document has a matching code hash and one broken reference.
     when: bolis runs check with --format json.
     then: the docs entry keeps status ok with one broken_refs item, top-level ok is false and bolis exits with code 1.
+  - id: CLI-CHECK-001.S5
+    given: A checked document contains 91 lines with a valid code hash and no broken references.
+    when: bolis runs check with --format json.
+    then: warnings contains a doc_too_long entry for that document, top-level ok is true and bolis exits with code 0.
 errors:
   - id: CLI-CHECK-001.E1
     when: A document has status stale, uninitialized, empty_watch or invalid_frontmatter, or has a non-empty broken_refs list.
