@@ -151,6 +151,7 @@ repos:
         entry: bolis check
         language: system
         pass_filenames: false
+        always_run: true
 ```
 
 ## Commands
