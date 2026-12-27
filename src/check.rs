@@ -4,13 +4,15 @@ use std::path::Path;
 
 use serde::Serialize;
 
-use crate::cli::{OutputFormat, Warning};
+use crate::cli::{OutputFormat, Warning, write_stdout, writeln_stdout};
 use crate::config::Config;
 use crate::error::{BolisError, Result, io};
-use crate::frontmatter::parse_document;
+use crate::frontmatter::{parse_document, split_lines};
 use crate::fsutil::{RepoFile, path_to_rel, resolve_existing_inside, walk_repo};
 use crate::hash::compute_document_hash;
 use crate::refs::{BrokenRef, check_document_references, top_level_entries};
+
+const MAX_DOC_LINES_WARNING: usize = 90;
 
 #[derive(Debug, Serialize)]
 pub struct DocCheck {
@@ -66,6 +68,16 @@ pub fn run(format: OutputFormat, config: &Config, documents: &[String]) -> Resul
             .unwrap_or_else(|| config.root.join(&rel));
         let bytes = fs::read(&abs).map_err(|e| io(format!("cannot read {rel}: {e}")))?;
         let parsed = parse_document(bytes);
+        let line_count = split_lines(&parsed.bytes).len();
+        if line_count > MAX_DOC_LINES_WARNING {
+            warnings.push(Warning::new(
+                &rel,
+                "doc_too_long",
+                format!(
+                    "document has {line_count} lines (limit {MAX_DOC_LINES_WARNING}); consider splitting it into smaller sheets to keep files manageable"
+                ),
+            ));
+        }
         let mode = parsed.hash_mode(config.default_hash_mode);
         let stored = parsed.stored_hash().map(str::to_string);
 
@@ -152,12 +164,10 @@ pub fn run(format: OutputFormat, config: &Config, documents: &[String]) -> Resul
 
     match format {
         OutputFormat::Json => {
-            println!(
-                "{}",
-                serde_json::to_string(&result).map_err(|e| io(e.to_string()))?
-            );
+            let encoded = serde_json::to_string(&result).map_err(|e| io(e.to_string()))?;
+            writeln_stdout(&encoded)?;
         }
-        OutputFormat::Text | OutputFormat::Md => render_check_text(&result, format),
+        OutputFormat::Text | OutputFormat::Md => render_check_text(&result, format)?,
     }
 
     Ok(if result.ok { 0 } else { 1 })
@@ -233,10 +243,11 @@ pub fn is_markdown_path(path: &str) -> bool {
         .is_some_and(|ext| ext.eq_ignore_ascii_case("md"))
 }
 
-fn render_check_text(result: &CheckResult, format: OutputFormat) {
+fn render_check_text(result: &CheckResult, format: OutputFormat) -> Result<()> {
+    use std::fmt::Write as _;
+    let mut buf = String::new();
     if format == OutputFormat::Md {
-        println!("# bolis check");
-        println!();
+        let _ = writeln!(buf, "# bolis check\n");
     }
     for doc in &result.docs {
         let mut line = format!("{} {}", doc.status, doc.path);
@@ -249,16 +260,22 @@ fn render_check_text(result: &CheckResult, format: OutputFormat) {
                 doc.matched_files
             ));
         }
-        println!("{line}");
+        let _ = writeln!(buf, "{line}");
         for broken in &doc.broken_refs {
-            println!("  broken_ref line {}: {}", broken.line, broken.reference);
+            let _ = writeln!(
+                buf,
+                "  broken_ref line {}: {}",
+                broken.line, broken.reference
+            );
         }
     }
     for warning in &result.warnings {
-        println!(
+        let _ = writeln!(
+            buf,
             "warning {} {}: {}",
             warning.code, warning.path, warning.message
         );
     }
-    println!("ok: {}", result.ok);
+    let _ = writeln!(buf, "ok: {}", result.ok);
+    write_stdout(&buf)
 }

@@ -3,7 +3,7 @@ use std::path::PathBuf;
 
 use serde::Serialize;
 
-use crate::cli::OutputFormat;
+use crate::cli::{OutputFormat, write_stdout, writeln_stdout};
 use crate::config::Config;
 use crate::error::{Result, io};
 
@@ -37,13 +37,11 @@ pub fn run(
                     name: "bolis",
                     content: SKILL_TEXT,
                 };
-                println!(
-                    "{}",
-                    serde_json::to_string(&value).map_err(|e| io(e.to_string()))?
-                );
+                let encoded = serde_json::to_string(&value).map_err(|e| io(e.to_string()))?;
+                writeln_stdout(&encoded)?;
             }
             OutputFormat::Text | OutputFormat::Md => {
-                print!("{SKILL_TEXT}");
+                write_stdout(SKILL_TEXT)?;
             }
         }
         return Ok(0);
@@ -88,9 +86,7 @@ pub fn run(
         skipped: any_skipped,
     };
     // Match the compact installation summary used by the tropis skill command.
-    println!(
-        "{}",
-        serde_json::to_string(&value).map_err(|e| io(e.to_string()))?
-    );
+    let encoded = serde_json::to_string(&value).map_err(|e| io(e.to_string()))?;
+    writeln_stdout(&encoded)?;
     Ok(0)
 }

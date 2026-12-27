@@ -83,7 +83,6 @@ dependencies = [
  "clap",
  "globset",
  "ignore",
- "libc",
  "rayon",
  "regex",
  "serde",

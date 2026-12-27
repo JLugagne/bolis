@@ -8,7 +8,29 @@
 
 # bolis
 
-`bolis` is a deterministic, language-agnostic command-line tool implemented in Rust. It keeps lightweight discovery documents in `docs/project` synchronized with repository structure and public code surfaces. It provides freshness enforcement and a structural skeleton. It is not a business specification engine, traceability engine, API documentation generator or vector index.
+`bolis` keeps lightweight, always-fresh repository discovery documentation (`docs/project/`) so AI coding agents — and humans — can orient themselves in 1–2 reads instead of wasting turns exploring files blindly.
+
+Implemented as a fast, deterministic, offline-first Rust CLI, `bolis` enforces documentation freshness against your real code surface, validates cited file paths, and extracts compact public code skeletons on demand.
+
+## Why bolis?
+
+AI coding agents routinely spend 5–10 turns running `ls`, `find`, and `grep` at the start of every task just to locate entrypoints, module boundaries, and shared helpers. Hand-written architecture docs solve this briefly, then silently rot as code evolves — turning into misleading context that is worse than no documentation at all.
+
+`bolis` solves both halves of the problem:
+
+- **Fast agent navigation (`docs/project/`):** organize repository topology into a tiny `INDEX.md` routing table plus concise atomic sheets (50–80 lines each) covering entrypoints, wiring, shared primitives, and local commands.
+- **Mechanical freshness enforcement (`check`, `diff`, `stamp`):** each document declares the globs it watches and stores a `code_hash`. In `surface` mode, Tree-sitter hashes only public declarations (Go, TypeScript, TSX, JavaScript, Rust, Zig) — so internal refactors and comments never cause noise, while real contract or topology changes immediately flag the affected sheet in CI.
+- **Automatic path-reference verification:** every backticked repo path and relative Markdown link in `docs/project/` is checked against the filesystem, catching broken links before they mislead an agent.
+- **On-demand public skeletons (`skeleton`):** agents inspect exported types, interfaces, and function signatures without loading implementation bodies — keeping discovery docs compact and free of duplicated signatures.
+- **Built-in agent workflow (`skill`):** `bolis skill --install` installs a ready-to-use `SKILL.md` teaching agents how to navigate via `docs/project/`, bootstrap docs in a new repository, and sync stale sheets without blind stamping.
+
+`bolis` is intentionally scoped: it is a discovery-doc freshness gate and structural skeleton tool — **not** a business specification engine, traceability tool, API documentation generator, or vector index.
+
+## Typical workflow
+
+1. **Bootstrap:** run `bolis init` and `bolis skill --install`, then have your agent map the repo into concise `docs/project/` sheets and run `bolis stamp docs/project/*.md`.
+2. **Navigate:** at task start, agents read `docs/project/INDEX.md`, open only the 1–2 relevant sheets, and run `bolis skeleton <path>` when they need exact public signatures.
+3. **Keep fresh:** run `bolis check` in CI to catch stale docs and broken references; inspect exact changes with `bolis diff <doc>`, update the sheet if needed, and run `bolis stamp <doc>`.
 
 ## Quick start
 
@@ -107,11 +129,11 @@ make lint-doc
 # Review watched changes since the stored document hash.
 ./scripts/bolis diff docs/project/INDEX.md
 
-# Update code_hash after reviewing a document.
-./scripts/bolis stamp docs/project/INDEX.md docs/project/DEVELOPMENT.md
+# Update code_hash after reviewing documents.
+./scripts/bolis stamp docs/project/*.md
 ```
 
-See [docs/project/INDEX.md](docs/project/INDEX.md) for the architecture overview and [docs/project/DEVELOPMENT.md](docs/project/DEVELOPMENT.md) for the development workflow.
+Start at [docs/project/INDEX.md](docs/project/INDEX.md) to navigate the repository ([CORE-ENGINE.md](docs/project/CORE-ENGINE.md), [CLI-COMMANDS.md](docs/project/CLI-COMMANDS.md), and [DEVELOPMENT.md](docs/project/DEVELOPMENT.md)).
 
 ## Commands
 

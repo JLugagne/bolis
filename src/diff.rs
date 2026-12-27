@@ -4,7 +4,7 @@ use std::fs;
 use serde::Serialize;
 
 use crate::check::collect_document_paths;
-use crate::cli::{OutputFormat, Warning};
+use crate::cli::{OutputFormat, Warning, write_stdout, writeln_stdout};
 use crate::config::{Config, HashMode};
 use crate::error::{Result, validation};
 use crate::frontmatter::{compile_watch_set, parse_document};
@@ -162,12 +162,11 @@ pub fn run(
 
     match format {
         OutputFormat::Json => {
-            println!(
-                "{}",
-                serde_json::to_string(&result).map_err(|e| crate::error::io(e.to_string()))?
-            );
+            let encoded =
+                serde_json::to_string(&result).map_err(|e| crate::error::io(e.to_string()))?;
+            writeln_stdout(&encoded)?;
         }
-        OutputFormat::Text | OutputFormat::Md => render_diff_text(&result, max_lines),
+        OutputFormat::Text | OutputFormat::Md => render_diff_text(&result, max_lines)?,
     }
     Ok(0)
 }
@@ -596,27 +595,31 @@ fn render_file_lists(files: &FileChanges, out: &mut Vec<String>) {
     }
 }
 
-fn render_diff_text(result: &DiffOut, max_lines: usize) {
+fn render_diff_text(result: &DiffOut, max_lines: usize) -> Result<()> {
+    use std::fmt::Write as _;
+    let mut buf = String::new();
     let multiple = result.documents.len() > 1;
     for warning in &result.warnings {
-        println!(
+        let _ = writeln!(
+            buf,
             "warning {} {}: {}",
             warning.code, warning.path, warning.message
         );
     }
     for doc in &result.documents {
         if multiple {
-            println!("# {}", doc.path);
+            let _ = writeln!(buf, "# {}", doc.path);
         }
         let shown = max_lines.min(doc.lines.len());
         for line in doc.lines.iter().take(shown) {
-            println!("{line}");
+            let _ = writeln!(buf, "{line}");
         }
         if doc.truncated {
             let omitted = doc.lines.len().saturating_sub(shown);
-            println!("... truncated ({omitted} lines omitted)");
+            let _ = writeln!(buf, "... truncated ({omitted} lines omitted)");
         }
     }
+    write_stdout(&buf)
 }
 
 fn text_lines(bytes: &[u8]) -> Vec<String> {

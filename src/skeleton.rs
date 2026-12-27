@@ -5,7 +5,7 @@ use std::path::Path;
 use globset::{GlobBuilder, GlobMatcher};
 use serde::Serialize;
 
-use crate::cli::{OutputFormat, Warning};
+use crate::cli::{OutputFormat, Warning, write_stdout, writeln_stdout};
 use crate::config::Config;
 use crate::error::{Result, escape, io};
 use crate::fsutil::{RepoFile, path_to_rel, resolve_existing_inside, walk_repo};
@@ -152,20 +152,21 @@ pub fn run(
                     warnings: Vec::new(),
                     truncated,
                 };
-                println!(
-                    "{}",
-                    serde_json::to_string(&value).map_err(|e| io(e.to_string()))?
-                );
+                let encoded = serde_json::to_string(&value).map_err(|e| io(e.to_string()))?;
+                writeln_stdout(&encoded)?;
             }
             OutputFormat::Text | OutputFormat::Md => {
+                use std::fmt::Write as _;
+                let mut buf = String::new();
                 let shown = max_lines.unwrap_or(paths.len());
                 for path in paths.iter().take(shown) {
-                    println!("{path}");
+                    let _ = writeln!(buf, "{path}");
                 }
                 if truncated {
                     let omitted = paths.len().saturating_sub(shown);
-                    println!("... truncated ({omitted} lines omitted)");
+                    let _ = writeln!(buf, "... truncated ({omitted} lines omitted)");
                 }
+                write_stdout(&buf)?;
             }
         }
         return Ok(0);
@@ -242,33 +243,35 @@ pub fn run(
                 warnings,
                 truncated,
             };
-            println!(
-                "{}",
-                serde_json::to_string(&value).map_err(|e| io(e.to_string()))?
-            );
+            let encoded = serde_json::to_string(&value).map_err(|e| io(e.to_string()))?;
+            writeln_stdout(&encoded)?;
         }
         OutputFormat::Text | OutputFormat::Md => {
+            use std::fmt::Write as _;
+            let mut buf = String::new();
             let shown = max_lines.unwrap_or(total_lines);
             for line in text_lines.iter().take(shown) {
-                println!("{line}");
+                let _ = writeln!(buf, "{line}");
             }
             if truncated {
                 let omitted = total_lines.saturating_sub(shown);
-                println!("... truncated ({omitted} lines omitted)");
+                let _ = writeln!(buf, "... truncated ({omitted} lines omitted)");
             }
             if !skipped.is_empty() {
                 let names: Vec<String> = skipped
                     .iter()
                     .map(|item| format!("{} ({})", item.path, item.reason))
                     .collect();
-                println!("skipped: {}", names.join(", "));
+                let _ = writeln!(buf, "skipped: {}", names.join(", "));
             }
             for warning in &warnings {
-                println!(
+                let _ = writeln!(
+                    buf,
                     "warning {} {}: {}",
                     warning.code, warning.path, warning.message
                 );
             }
+            write_stdout(&buf)?;
         }
     }
 

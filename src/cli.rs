@@ -1,5 +1,9 @@
+use std::io::Write;
+
 use clap::{Parser, Subcommand, ValueEnum};
 use serde::Serialize;
+
+use crate::error::{Result, io};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum OutputFormat {
@@ -125,5 +129,24 @@ impl Warning {
             code: code.into(),
             message: message.into(),
         }
+    }
+}
+
+/// Write to stdout while exiting cleanly on BrokenPipe (e.g. when piped to `head`).
+pub fn write_stdout(content: &str) -> Result<()> {
+    let mut out = std::io::stdout().lock();
+    match out.write_all(content.as_bytes()) {
+        Ok(()) => Ok(()),
+        Err(err) if err.kind() == std::io::ErrorKind::BrokenPipe => Ok(()),
+        Err(err) => Err(io(format!("cannot write stdout: {err}"))),
+    }
+}
+
+pub fn writeln_stdout(line: &str) -> Result<()> {
+    let mut out = std::io::stdout().lock();
+    match writeln!(out, "{line}") {
+        Ok(()) => Ok(()),
+        Err(err) if err.kind() == std::io::ErrorKind::BrokenPipe => Ok(()),
+        Err(err) => Err(io(format!("cannot write stdout: {err}"))),
     }
 }

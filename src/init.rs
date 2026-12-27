@@ -3,7 +3,7 @@ use std::path::Path;
 
 use serde_json::json;
 
-use crate::cli::OutputFormat;
+use crate::cli::{OutputFormat, write_stdout, writeln_stdout};
 use crate::config::Config;
 use crate::error::{Result, io};
 use crate::frontmatter::{parse_document, set_code_hash};
@@ -76,17 +76,18 @@ pub fn run(format: OutputFormat, config: &Config, force: bool) -> Result<i32> {
                 "index_path": index_path.strip_prefix(&config.root).map(crate::fsutil::path_to_rel).unwrap_or_else(|_| "INDEX.md".to_string()),
                 "index_written": index_written,
             });
-            println!(
-                "{}",
-                serde_json::to_string(&value).map_err(|e| io(e.to_string()))?
-            );
+            let encoded = serde_json::to_string(&value).map_err(|e| io(e.to_string()))?;
+            writeln_stdout(&encoded)?;
         }
         OutputFormat::Text | OutputFormat::Md => {
+            use std::fmt::Write as _;
+            let mut buf = String::new();
             if config_written {
-                println!("wrote .bolis.yml");
+                let _ = writeln!(buf, "wrote .bolis.yml");
             }
             if index_written {
-                println!(
+                let _ = writeln!(
+                    buf,
                     "wrote {}",
                     index_path
                         .strip_prefix(&config.root)
@@ -95,8 +96,9 @@ pub fn run(format: OutputFormat, config: &Config, force: bool) -> Result<i32> {
                 );
             }
             if !config_written && !index_written {
-                println!("init: nothing to do");
+                let _ = writeln!(buf, "init: nothing to do");
             }
+            write_stdout(&buf)?;
         }
     }
     Ok(0)

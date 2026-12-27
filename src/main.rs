@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 mod check;
 mod cli;
 mod config;
@@ -25,11 +27,6 @@ use crate::error::{Result, io};
 use crate::fsutil::{canonical_root, discover_root};
 
 fn main() {
-    #[cfg(unix)]
-    unsafe {
-        // Restore the default SIGPIPE behavior so piping into head exits quietly.
-        libc::signal(libc::SIGPIPE, libc::SIG_DFL);
-    }
     let cli = Cli::parse();
     match run(cli) {
         Ok(code) => process::exit(code),

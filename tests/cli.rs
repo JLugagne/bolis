@@ -353,3 +353,175 @@ fn skill_installs_in_claude_and_agents_directories() {
     assert_eq!(value["written"], false);
     assert_eq!(value["skipped"], true);
 }
+
+#[test]
+fn check_warns_when_document_exceeds_90_lines() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+
+    let lines_90 = (1..=90)
+        .map(|i| format!("line {i}"))
+        .collect::<Vec<_>>()
+        .join("\n")
+        + "\n";
+    let lines_91 = (1..=91)
+        .map(|i| format!("line {i}"))
+        .collect::<Vec<_>>()
+        .join("\n")
+        + "\n";
+
+    write(root, "docs/project/exact90.md", &lines_90);
+    write(root, "docs/project/over90.md", &lines_91);
+
+    let out = bolis(root, &["check", "--format", "json"]);
+    assert_eq!(out.status.code(), Some(0));
+    let value = json(&out);
+    assert_eq!(value["ok"], true);
+    let warnings = value["warnings"].as_array().unwrap();
+    assert_eq!(warnings.len(), 1);
+    assert_eq!(warnings[0]["path"], "docs/project/over90.md");
+    assert_eq!(warnings[0]["code"], "doc_too_long");
+    let msg = warnings[0]["message"].as_str().unwrap();
+    assert!(msg.contains("91"), "expected line count in message: {msg}");
+    assert!(msg.contains("90"), "expected limit in message: {msg}");
+    assert!(
+        msg.to_ascii_lowercase().contains("split"),
+        "expected split guidance in message: {msg}"
+    );
+
+    let out_text = bolis(root, &["check", "docs/project/over90.md"]);
+    assert_eq!(out_text.status.code(), Some(0));
+    let stdout = String::from_utf8_lossy(&out_text.stdout);
+    assert!(stdout.contains("warning doc_too_long docs/project/over90.md:"));
+}
+
+#[test]
+fn skill_prints_text_json_and_installs_to_custom_path_with_force() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+
+    let out_text = bolis(root, &["skill"]);
+    assert_eq!(out_text.status.code(), Some(0));
+    assert!(String::from_utf8_lossy(&out_text.stdout).contains("name: bolis"));
+
+    let out_json = bolis(root, &["skill", "--format", "json"]);
+    assert_eq!(out_json.status.code(), Some(0));
+    let value = json(&out_json);
+    assert_eq!(value["name"], "bolis");
+    assert!(value["content"].as_str().unwrap().contains("bolis check"));
+
+    let custom = root.join("custom-skills");
+    let out_install = bolis(
+        root,
+        &["skill", "--install", "--path", custom.to_str().unwrap()],
+    );
+    assert_eq!(out_install.status.code(), Some(0));
+    let target = custom.join("bolis/SKILL.md");
+    assert!(target.exists());
+
+    fs::write(&target, "stale skill").unwrap();
+    let out_force = bolis(
+        root,
+        &[
+            "skill",
+            "--install",
+            "--path",
+            custom.to_str().unwrap(),
+            "--force",
+        ],
+    );
+    assert_eq!(out_force.status.code(), Some(0));
+    assert_eq!(json(&out_force)["written"], true);
+    assert!(fs::read_to_string(&target).unwrap().contains("name: bolis"));
+}
+
+#[test]
+fn stamp_json_edited_body_and_no_git_fail_closed() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    write(root, "src/a.go", "package a\nfunc A() {}\n");
+    write(
+        root,
+        "docs/project/doc.md",
+        "---\nwatches:\n  - \"src/**\"\n---\n# Doc\n",
+    );
+
+    // Initial stamp with --format json.
+    let out = bolis(root, &["stamp", "docs/project/doc.md", "--format", "json"]);
+    assert_eq!(out.status.code(), Some(0));
+    let value = json(&out);
+    assert_eq!(value["ok"], true);
+    assert_eq!(value["documents"][0]["matched_files"], 1);
+
+    // Without Git, an already-stamped doc fails closed when --require-reason-if-unedited is set.
+    let out_fail = bolis(
+        root,
+        &[
+            "stamp",
+            "docs/project/doc.md",
+            "--require-reason-if-unedited",
+        ],
+    );
+    assert_eq!(out_fail.status.code(), Some(1));
+
+    // Re-stamping with an unchanged hash is a clean no-op write.
+    let out_noop = bolis(root, &["stamp", "docs/project/doc.md"]);
+    assert_eq!(out_noop.status.code(), Some(0));
+
+    // In a Git repo, editing the document body allows stamping without --reason.
+    let git = |args: &[&str]| {
+        let status = Command::new("git")
+            .args(args)
+            .current_dir(root)
+            .status()
+            .expect("git");
+        assert!(status.success());
+    };
+    git(&["init", "-q"]);
+    git(&["config", "user.email", "test@example.com"]);
+    git(&["config", "user.name", "Test"]);
+    git(&["add", "."]);
+    git(&["commit", "-qm", "base"]);
+
+    write(root, "src/a.go", "package a\nfunc A(x int) {}\n");
+    let mut doc = fs::read_to_string(root.join("docs/project/doc.md")).unwrap();
+    doc.push_str("\nUpdated body.\n");
+    fs::write(root.join("docs/project/doc.md"), doc).unwrap();
+
+    let out_edited = bolis(
+        root,
+        &[
+            "stamp",
+            "docs/project/doc.md",
+            "--require-reason-if-unedited",
+        ],
+    );
+    assert_eq!(out_edited.status.code(), Some(0));
+}
+
+#[test]
+#[cfg(unix)]
+fn broken_stdout_pipe_exits_cleanly_without_panic() {
+    use std::process::Stdio;
+
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+
+    let mut child = Command::new(env!("CARGO_BIN_EXE_bolis"))
+        .arg("skill")
+        .current_dir(root)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn bolis");
+
+    // Close the reader end immediately to trigger BrokenPipe on stdout write.
+    drop(child.stdout.take());
+    let output = child.wait_with_output().expect("wait bolis");
+    assert_eq!(output.status.code(), Some(0));
+    assert!(
+        output.stderr.is_empty(),
+        "expected empty stderr on broken pipe, got: {:?}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}

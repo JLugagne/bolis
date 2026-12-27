@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-use crate::cli::OutputFormat;
+use crate::cli::{OutputFormat, write_stdout, writeln_stdout};
 use crate::config::Config;
 use crate::error::{Result, io, validation};
 use crate::frontmatter::{parse_document, set_code_hash};
@@ -146,14 +146,15 @@ pub fn run(
 
     match format {
         OutputFormat::Json => {
-            println!(
-                "{}",
-                serde_json::to_string(&result).map_err(|e| io(e.to_string()))?
-            );
+            let encoded = serde_json::to_string(&result).map_err(|e| io(e.to_string()))?;
+            writeln_stdout(&encoded)?;
         }
         OutputFormat::Text | OutputFormat::Md => {
+            use std::fmt::Write as _;
+            let mut buf = String::new();
             for doc in &result.documents {
-                println!(
+                let _ = writeln!(
+                    buf,
                     "stamped {} {} -> {} ({} files)",
                     doc.path,
                     doc.old_hash.as_deref().unwrap_or("-"),
@@ -162,8 +163,9 @@ pub fn run(
                 );
             }
             if let Some(reason) = &result.reason {
-                println!("reason: {reason}");
+                let _ = writeln!(buf, "reason: {reason}");
             }
+            write_stdout(&buf)?;
         }
     }
     Ok(0)

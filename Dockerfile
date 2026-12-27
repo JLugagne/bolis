@@ -7,7 +7,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates git pkg-config \
     && rm -rf /var/lib/apt/lists/*
 
-RUN rustup component add rustfmt clippy
+RUN rustup component add rustfmt clippy llvm-tools-preview
 
 ENV CARGO_HOME=/cache/cargo
 ENV CARGO_TARGET_DIR=/workspace/target
