@@ -2,6 +2,33 @@
 
 `bolis` is a deterministic, language-agnostic command-line tool implemented in Rust. It keeps lightweight discovery documents in `docs/project` synchronized with repository structure and public code surfaces. It provides freshness enforcement and a structural skeleton. It is not a business specification engine, traceability engine, API documentation generator or vector index.
 
+## Quick start
+
+Prerequisites: Docker with the Compose plugin. Rust is not required on the host.
+
+Clone the repository, build the release binary inside Docker and install it on your `PATH`:
+
+```bash
+git clone https://github.com/JLugagne/bolis.git
+cd bolis
+make build
+install -Dm755 .docker-cache/target/release/bolis ~/.local/bin/bolis
+bolis --help
+```
+
+If `~/.local/bin` is not in `PATH`, add it or choose another installation directory. To run without installing the binary on the host:
+
+```bash
+./scripts/bolis --help
+```
+
+To run the container image against another repository:
+
+```bash
+docker compose build bolis
+docker run --rm -v /path/to/repo:/workspace bolis-bolis check --format json
+```
+
 ## Development with Docker
 
 Rust is not required on the host. All builds, tests and checks run in Docker with shared Cargo caches in `.docker-cache/`.
