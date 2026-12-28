@@ -499,6 +499,24 @@ fn stamp_json_edited_body_and_no_git_fail_closed() {
     assert_eq!(out_edited.status.code(), Some(0));
 }
 
+// @test(CLI-UPGRADE-001.E4#977f28c2)
+#[test]
+fn upgrade_help_and_empty_version_usage_errors() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+
+    let out = bolis(root, &["upgrade", "--help"]);
+    assert_eq!(out.status.code(), Some(0));
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("--check"));
+    assert!(stdout.contains("--version"));
+    assert!(stdout.contains("--force"));
+
+    let out = bolis(root, &["upgrade", "--version", ""]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("--version"));
+}
+
 #[test]
 #[cfg(unix)]
 fn broken_stdout_pipe_exits_cleanly_without_panic() {

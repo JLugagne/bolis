@@ -109,6 +109,20 @@ pub enum Command {
         #[arg(long)]
         force: bool,
     },
+    /// Update the bolis executable from GitHub Releases
+    Upgrade {
+        /// Check for a newer release without installing it.
+        #[arg(long)]
+        check: bool,
+
+        /// Install a specific release tag (for example v0.1.2).
+        #[arg(long, value_name = "TAG", value_parser = clap::builder::NonEmptyStringValueParser::new())]
+        version: Option<String>,
+
+        /// Reinstall even when the current version matches the target.
+        #[arg(long)]
+        force: bool,
+    },
 }
 
 #[derive(Debug, Clone, Serialize)]

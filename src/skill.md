@@ -132,6 +132,7 @@ bolis diff [DOCUMENT...] [--full-diff] [--max-lines N] [--format text|md|json]
 bolis skeleton <FILE|DIR|GLOB>... [--paths-only] [--no-ignore] [--max-lines N] [--format text|md|json]
 bolis stamp <DOCUMENT>... [--require-reason-if-unedited] [--reason TEXT] [--format text|md|json]
 bolis skill [--install] [--path DIR] [--force]
+bolis upgrade [--check] [--version TAG] [--force]
 ````
 
 Global flags: `--root <dir>`, `--config <path>`, `--format <text|md|json>`.

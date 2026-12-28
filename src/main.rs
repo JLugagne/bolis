@@ -15,6 +15,7 @@ mod skeleton;
 mod skill;
 mod stamp;
 mod surface;
+mod upgrade;
 
 use std::path::Path;
 use std::process;
@@ -81,5 +82,10 @@ fn run(cli: Cli) -> Result<i32> {
             path,
             force,
         } => skill::run(format, &config, install, path.as_deref(), force),
+        Command::Upgrade {
+            check,
+            version,
+            force,
+        } => upgrade::run(format, check, version.as_deref(), force),
     }
 }

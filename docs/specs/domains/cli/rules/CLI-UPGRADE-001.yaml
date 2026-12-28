@@ -1,0 +1,55 @@
+id: CLI-UPGRADE-001
+domain: cli
+title: Upgrade updates the executable from GitHub Releases
+status: extracted
+rev: 1
+statement: bolis upgrade checks GitHub Releases over HTTPS and replaces the current executable with the requested Linux release. The command verifies the SHA-256 checksum of the release archive before replacement. The --check flag reports the result without a download or a file write. The --version flag selects a release tag. The --force flag reinstalls the executable when the current version matches the target. The command sends GITHUB_TOKEN as a bearer token when the variable is set. The command supports the text, md and json output formats. The command returns exit code 0 on success and exit code 2 on failure.
+terms:
+  - Exit code
+  - Output format
+invariants:
+  - id: CLI-UPGRADE-001.I1
+    text: bolis upgrade queries the GitHub Releases API over HTTPS for the latest stable release or for the tag in --version. The command sends GITHUB_TOKEN when the variable is set.
+  - id: CLI-UPGRADE-001.I2
+    text: bolis upgrade downloads only HTTPS URLs from trusted GitHub hosts. The command verifies the SHA-256 digest of the target archive against SHA256SUMS before replacement.
+  - id: CLI-UPGRADE-001.I3
+    text: bolis upgrade resolves symlinks on the current executable and writes a temporary file in the same directory. The command preserves permissions and replaces the executable atomically.
+  - id: CLI-UPGRADE-001.I4
+    text: The JSON output contains current_version, target_version, update_available, upgraded and path. The command exits with code 0 on success.
+  - id: CLI-UPGRADE-001.I5
+    text: bolis upgrade --check does not download the archive and does not write a file. The --force flag reinstalls the executable when the current version matches the target.
+scenarios:
+  - id: CLI-UPGRADE-001.S1
+    given: The executable has version 0.1.2 and GitHub Release v0.1.3 contains a valid archive and SHA256SUMS.
+    when: A user runs bolis upgrade.
+    then: The command downloads the archive, verifies its SHA-256 digest, replaces the executable atomically, reports upgraded true and exits with code 0.
+  - id: CLI-UPGRADE-001.S2
+    given: The executable has version 0.1.2 and the latest GitHub Release is v0.1.2.
+    when: A user runs bolis upgrade and then bolis upgrade --force.
+    then: The first command downloads nothing and reports upgraded false. The second command reinstalls the executable and reports upgraded true.
+  - id: CLI-UPGRADE-001.S3
+    given: The executable has version 0.1.2 and the latest GitHub Release is v0.1.3.
+    when: A user runs bolis upgrade --check.
+    then: The command reports update_available true and upgraded false, changes no file and exits with code 0.
+  - id: CLI-UPGRADE-001.S4
+    given: The executable has version 0.1.2 and GitHub Release v0.1.1 contains a valid archive and SHA256SUMS.
+    when: A user runs bolis upgrade --version 0.1.1.
+    then: The command queries the v0.1.1 release, installs it and reports update_available true.
+errors:
+  - id: CLI-UPGRADE-001.E1
+    when: The release lacks SHA256SUMS, lacks an entry for the target archive or has a SHA-256 mismatch.
+    response: bolis upgrade prints a diagnostic and exits with code 2 without changing the executable.
+  - id: CLI-UPGRADE-001.E2
+    when: A request fails, a URL is not HTTPS or uses an untrusted host, a release asset is missing or the executable directory is not writable.
+    response: bolis upgrade prints a diagnostic and exits with code 2 without changing the executable.
+  - id: CLI-UPGRADE-001.E3
+    when: The host platform is not Linux x86_64 or Linux aarch64.
+    response: bolis upgrade prints a diagnostic and exits with code 2.
+  - id: CLI-UPGRADE-001.E4
+    when: A user passes an empty --version value, an unknown flag or an unsupported output format.
+    response: bolis prints a usage error and exits with code 2.
+links:
+  - type: relates_to
+    target: CLI-EXIT-001
+  - type: relates_to
+    target: CLI-FLAG-001

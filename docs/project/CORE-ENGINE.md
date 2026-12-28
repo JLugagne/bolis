@@ -10,7 +10,7 @@ watches:
   - "src/surface.rs"
   - "Cargo.toml"
 hash_mode: surface
-code_hash: sha256:9be99e0bac4e5b57ef286c71a5be98245f4b37433ce49217073ce52d24be9360
+code_hash: sha256:240d45228f9a5314ed0ac0e183d7b6e8c42442adde4bb5dba0d586bf6b51849e
 ---
 # Core engine
 
@@ -26,7 +26,7 @@ Deterministic filesystem scanning, YAML frontmatter parsing, Tree-sitter surface
 - `src/hash.rs` — collects watched leaves (`collect_document_files`), computes flat Merkle SHA-256 hashes (`compute_document_hash`), and drives single-file skeleton extraction (`skeleton_for_file`).
 - `src/refs.rs` — scans Markdown body outside frontmatter and fenced code blocks (`check_document_references`) for relative links/images and backticked repo paths, returning 1-based `BrokenRef` items.
 - `src/git.rs` — direct `git` process helpers (`resolve_code_hash_base`, `diff_changes_from_base`, `get_blob_at`, `untracked_files`) with explicit `BaseOutcome` fallbacks when Git history is absent.
-- `Cargo.toml` — crate manifest, Tree-sitter grammars, and package version (drives release tagging).
+- `Cargo.toml` — crate manifest, Tree-sitter grammars, upgrade HTTP/TLS/archive dependencies, and package version (drives release tagging).
 
 ## Wiring & data flow
 

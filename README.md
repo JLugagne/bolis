@@ -56,6 +56,19 @@ bolis --help
 
 Use `bolis-aarch64-unknown-linux-gnu.tar.gz` on ARM64 Linux.
 
+### Upgrade an installed binary
+
+Update an existing `bolis` executable in place from the latest GitHub Release:
+
+```bash
+bolis upgrade            # download, verify SHA-256 and replace the current binary
+bolis upgrade --check    # report whether a newer release exists without writing
+bolis upgrade --version v0.1.2   # install a specific release tag
+bolis upgrade --force    # reinstall even when already on the target version
+```
+
+`bolis upgrade` resolves the current executable, downloads only HTTPS assets from trusted GitHub hosts, verifies the archive against the release `SHA256SUMS`, and replaces the executable atomically while preserving its permissions. Set `GITHUB_TOKEN` to authenticate GitHub API requests. Prebuilt binaries are available for Linux `x86_64` and `aarch64` only. The command supports the global `--format text|md|json` flag.
+
 ### Use in a CI pipeline
 
 `bolis check` reads only the filesystem and never invokes Git, so it works out of the box with shallow clones (`fetch-depth: 1`). Pin a specific release tag (`v0.1.2`) in CI for reproducible builds.
@@ -223,6 +236,7 @@ bolis diff [DOCUMENT...] [--full-diff] [--max-lines N] [--format text|md|json]
 bolis skeleton <FILE|DIR|GLOB>... [--paths-only] [--no-ignore] [--max-lines N] [--format text|md|json]
 bolis stamp <DOCUMENT>... [--require-reason-if-unedited] [--reason TEXT] [--format text|md|json]
 bolis skill [--install] [--path DIR] [--force]
+bolis upgrade [--check] [--version TAG] [--force]
 ```
 
 Global flags are `--root <dir>`, `--config <path>` and `--format <text|md|json>`.
