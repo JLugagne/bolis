@@ -1,8 +1,10 @@
 id: CLI-UPGRADE-001
 domain: cli
 title: Upgrade updates the executable from GitHub Releases
-status: extracted
-rev: 1
+status: validated
+rev: 2
+validated_hash: e0f93f54
+glossary_hash: bfa63787
 statement: bolis upgrade checks GitHub Releases over HTTPS and replaces the current executable with the requested Linux release. The command verifies the SHA-256 checksum of the release archive before replacement. The --check flag reports the result without a download or a file write. The --version flag selects a release tag. The --force flag reinstalls the executable when the current version matches the target. The command sends GITHUB_TOKEN as a bearer token when the variable is set. The command supports the text, md and json output formats. The command returns exit code 0 on success and exit code 2 on failure.
 terms:
   - Exit code

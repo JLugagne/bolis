@@ -142,6 +142,129 @@ fn config_validation_external_config_and_bolisignore() {
 }
 
 #[test]
+fn gitignore_applies_as_global_ignore_layer() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+
+    write(
+        root,
+        ".gitignore",
+        "# comment\n\ntarget/\n*.gen.rs\n!src/keep.gen.rs\n",
+    );
+    write(root, "src/keep.rs", "pub fn keep() {}\n");
+    write(root, "src/keep.gen.rs", "pub fn keep_gen() {}\n");
+    write(root, "src/skip.gen.rs", "pub fn skip_gen() {}\n");
+    write(root, "target/debug/out.rs", "pub fn out() {}\n");
+    write(
+        root,
+        "docs/project/doc.md",
+        "---\nwatches:\n  - \"src/**\"\n  - \"target/**\"\n---\n# Doc\n",
+    );
+
+    assert_eq!(
+        bolis(root, &["stamp", "docs/project/doc.md"]).status.code(),
+        Some(0)
+    );
+    let out = bolis(root, &["check", "--format", "json"]);
+    assert_eq!(out.status.code(), Some(0));
+    let value = json(&out);
+    assert_eq!(value["ok"], true);
+    assert_eq!(value["docs"][0]["matched_files"], 2);
+
+    // Ignored file edits do not make the document stale.
+    write(root, "src/skip.gen.rs", "pub fn skip_gen_v2() {}\n");
+    write(root, "target/debug/out.rs", "pub fn out_v2() {}\n");
+    let out = bolis(root, &["check", "--format", "json"]);
+    assert_eq!(out.status.code(), Some(0));
+    assert_eq!(json(&out)["ok"], true);
+
+    // Non-ignored file edits still make the document stale.
+    write(root, "src/keep.rs", "pub fn keep_v2() {}\n");
+    let out = bolis(root, &["check", "--format", "json"]);
+    assert_eq!(out.status.code(), Some(1));
+    assert_eq!(json(&out)["docs"][0]["status"], "stale");
+
+    // Per-document negation re-includes a .gitignore-excluded file.
+    write(
+        root,
+        "docs/project/doc.md",
+        "---\nwatches:\n  - \"src/**\"\nignore:\n  - \"!src/skip.gen.rs\"\n---\n# Doc\n",
+    );
+    assert_eq!(
+        bolis(root, &["stamp", "docs/project/doc.md"]).status.code(),
+        Some(0)
+    );
+    let out = bolis(root, &["check", "--format", "json"]);
+    assert_eq!(out.status.code(), Some(0));
+    assert_eq!(json(&out)["docs"][0]["matched_files"], 3);
+
+    // .bolisignore comes after .gitignore and can also re-include an excluded path.
+    write(root, ".bolisignore", "!src/skip.gen.rs\n");
+    write(
+        root,
+        "docs/project/doc.md",
+        "---\nwatches:\n  - \"src/**\"\n---\n# Doc\n",
+    );
+    assert_eq!(
+        bolis(root, &["stamp", "docs/project/doc.md"]).status.code(),
+        Some(0)
+    );
+    let out = bolis(root, &["check", "--format", "json"]);
+    assert_eq!(out.status.code(), Some(0));
+    assert_eq!(json(&out)["docs"][0]["matched_files"], 3);
+
+    // skeleton honors global ignore patterns including .gitignore unless --no-ignore is passed.
+    write(root, ".bolisignore", "");
+    let out = bolis(
+        root,
+        &["skeleton", "src", "--paths-only", "--format", "json"],
+    );
+    let paths = json(&out)["paths"].clone();
+    assert!(paths.as_array().unwrap().contains(&"src/keep.rs".into()));
+    assert!(
+        !paths
+            .as_array()
+            .unwrap()
+            .contains(&"src/skip.gen.rs".into())
+    );
+    let out = bolis(
+        root,
+        &[
+            "skeleton",
+            "src",
+            "--paths-only",
+            "--no-ignore",
+            "--format",
+            "json",
+        ],
+    );
+    let paths = json(&out)["paths"].clone();
+    assert!(
+        paths
+            .as_array()
+            .unwrap()
+            .contains(&"src/skip.gen.rs".into())
+    );
+}
+
+#[test]
+#[cfg(unix)]
+fn gitignore_symlink_escape_is_rejected() {
+    use std::os::unix::fs::symlink;
+
+    let temp = TempDir::new().unwrap();
+    let outside = TempDir::new().unwrap();
+    write(outside.path(), "ignore.txt", "secret/\n");
+    symlink(
+        outside.path().join("ignore.txt"),
+        temp.path().join(".gitignore"),
+    )
+    .unwrap();
+
+    assert_eq!(bolis(temp.path(), &["check"]).status.code(), Some(2));
+}
+
+#[test]
 fn resource_bounds_max_depth_and_max_watched_files() {
     let temp = TempDir::new().unwrap();
     let root = temp.path();

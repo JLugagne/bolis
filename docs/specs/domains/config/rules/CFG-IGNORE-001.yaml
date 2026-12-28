@@ -2,10 +2,10 @@ id: CFG-IGNORE-001
 domain: config
 title: Ignore layers apply in a fixed precedence order
 status: validated
-rev: 3
-validated_hash: bd7dab50
+rev: 4
+validated_hash: 8919448d
 glossary_hash: ae46d25d
-statement: 'bolis applies three ignore layers in a fixed order. The built-in hard exclusions come first and can never be overridden. The global ignore patterns come second: .bolis.yml ignore patterns first, then .bolisignore patterns when .bolisignore exists. The per-document ignore patterns in document frontmatter come last. A per-document negation pattern !pattern can re-include a file that a global ignore or an earlier per-document ignore excludes, provided the file matches the document watches. No ignore rule or flag ever re-includes a built-in hard exclusion.'
+statement: 'bolis applies three ignore layers in a fixed order. The built-in hard exclusions come first and can never be overridden. The global ignore patterns come second: .bolis.yml ignore patterns first, then .gitignore patterns when root .gitignore exists, then .bolisignore patterns when .bolisignore exists. The per-document ignore patterns in document frontmatter come last. A per-document negation pattern !pattern can re-include a file that a global ignore or an earlier per-document ignore excludes, provided the file matches the document watches. No ignore rule or flag ever re-includes a built-in hard exclusion.'
 terms:
   - Document frontmatter
   - Binary file
@@ -14,7 +14,7 @@ invariants:
   - id: CFG-IGNORE-001.I1
     text: Built-in hard exclusions cover .git/**, symlinks that escape the repository root, binary files in surface mode, and the document itself in surface and raw modes.
   - id: CFG-IGNORE-001.I2
-    text: Global ignore patterns use gitignore syntax. bolis evaluates .bolis.yml ignore patterns before .bolisignore patterns.
+    text: Global ignore patterns use gitignore syntax. bolis evaluates .bolis.yml ignore patterns before .gitignore patterns and .gitignore patterns before .bolisignore patterns.
   - id: CFG-IGNORE-001.I3
     text: Per-document ignore patterns append to global ignore patterns. The negation form !pattern re-includes only files matched by the document watches.
   - id: CFG-IGNORE-001.I4
@@ -36,6 +36,10 @@ scenarios:
     given: A document watches ** in raw mode.
     when: bolis collects watched files for that document.
     then: bolis excludes the document file itself so code_hash can converge.
+  - id: CFG-IGNORE-001.S5
+    given: A root .gitignore excludes generated.js and a document watches ** with per-document ignore !generated.js.
+    when: bolis collects watched files for that document.
+    then: bolis includes generated.js in the watch set.
 errors:
   - id: CFG-IGNORE-001.E1
     when: A negation pattern attempts to re-include .git/** or a path outside the repository root.

@@ -154,27 +154,8 @@ impl Config {
                 .collect(),
         };
 
-        let ignore_file = root.join(".bolisignore");
-        match fs::symlink_metadata(&ignore_file) {
-            Ok(_) => {
-                let canon = resolve_existing_inside(root, Path::new(".bolisignore"))?;
-                let text = fs::read_to_string(&canon)
-                    .map_err(|e| config(format!("cannot read {}: {e}", ignore_file.display())))?;
-                for line in text.lines() {
-                    if line.trim().is_empty() || line.trim_start().starts_with('#') {
-                        continue;
-                    }
-                    ignore_patterns.push(line.to_string());
-                }
-            }
-            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
-            Err(err) => {
-                return Err(config(format!(
-                    "cannot inspect {}: {err}",
-                    ignore_file.display()
-                )));
-            }
-        }
+        append_ignore_file(root, ".gitignore", &mut ignore_patterns)?;
+        append_ignore_file(root, ".bolisignore", &mut ignore_patterns)?;
 
         // Validate global ignore syntax early.
         let _ = build_gitignore(root, &ignore_patterns)
@@ -247,6 +228,29 @@ pub fn resolve_config_relative(root: &Path, rel: &str) -> Result<PathBuf> {
         }
     }
     Ok(out)
+}
+
+fn append_ignore_file(root: &Path, name: &str, patterns: &mut Vec<String>) -> Result<()> {
+    let ignore_file = root.join(name);
+    match fs::symlink_metadata(&ignore_file) {
+        Ok(_) => {
+            let canon = resolve_existing_inside(root, Path::new(name))?;
+            let text = fs::read_to_string(&canon)
+                .map_err(|e| config(format!("cannot read {}: {e}", ignore_file.display())))?;
+            for line in text.lines() {
+                if line.trim().is_empty() || line.trim_start().starts_with('#') {
+                    continue;
+                }
+                patterns.push(line.to_string());
+            }
+            Ok(())
+        }
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(err) => Err(config(format!(
+            "cannot inspect {}: {err}",
+            ignore_file.display()
+        ))),
+    }
 }
 
 pub fn build_gitignore(root: &Path, patterns: &[String]) -> std::result::Result<Gitignore, String> {

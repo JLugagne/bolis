@@ -2,10 +2,10 @@ id: CFG-CONF-001
 domain: config
 title: Configuration file is optional and every omitted field uses a deterministic default
 status: validated
-rev: 3
-validated_hash: ed0e94dc
+rev: 4
+validated_hash: 159d9428
 glossary_hash: 948a2b4e
-statement: bolis reads the configuration file .bolis.yml at the repository root when the file exists. The configuration file is optional. Every omitted field takes a deterministic default. The default values are version 1, docs_dir docs/project, default_hash_mode surface, max_file_bytes 1048576, max_depth 64, max_watched_files 50000, check_references true and the default ignore list. When ignore is set in .bolis.yml, the configured list replaces the default ignore list. bolis never reads .gitignore files. Under docs_dir, bolis discovers Markdown files recursively with the .md extension (case-insensitive).
+statement: bolis reads the configuration file .bolis.yml at the repository root when the file exists. The configuration file is optional. Every omitted field takes a deterministic default. The default values are version 1, docs_dir docs/project, default_hash_mode surface, max_file_bytes 1048576, max_depth 64, max_watched_files 50000, check_references true and the default ignore list. When ignore is set in .bolis.yml, the configured list replaces the default ignore list. bolis reads the root .gitignore file when it exists and applies its patterns as a global ignore layer. Under docs_dir, bolis discovers Markdown files recursively with the .md extension (case-insensitive).
 terms:
   - Configuration file
 invariants:
@@ -20,7 +20,7 @@ invariants:
   - id: CFG-CONF-001.I5
     text: Setting ignore in .bolis.yml replaces the default ignore list. Omitting ignore uses the default ignore list.
   - id: CFG-CONF-001.I6
-    text: bolis never reads .gitignore files.
+    text: bolis appends root .gitignore patterns after .bolis.yml ignore patterns and before .bolisignore patterns. Per-document negation patterns can re-include paths excluded by .gitignore.
   - id: CFG-CONF-001.I7
     text: max_file_bytes, max_depth and max_watched_files are positive integers with defaults 1048576, 64 and 50000.
 scenarios:
@@ -36,6 +36,10 @@ scenarios:
     given: A .bolis.yml file sets ignore to an empty list.
     when: bolis collects watched files.
     then: bolis replaces the default ignore list with the empty list and keeps built-in hard exclusions active.
+  - id: CFG-CONF-001.S4
+    given: A root .gitignore file excludes target/ and a document watches ** in paths mode.
+    when: bolis runs stamp and then check on the document.
+    then: bolis excludes target/ files from the watch set and check exits with code 0.
 errors:
   - id: CFG-CONF-001.E1
     when: The configuration file contains invalid YAML, an unknown version or an invalid field value.

@@ -2,17 +2,17 @@ id: CLI-SKEL-001
 domain: cli
 title: Skeleton prints canonical surfaces for files, directories and globs
 status: validated
-rev: 3
-validated_hash: f358bb28
+rev: 4
+validated_hash: 600bf7f3
 glossary_hash: 2d441fe6
-statement: 'bolis skeleton extracts and prints the canonical surface for each specified file, directory or glob in deterministic lexicographical POSIX path order. bolis respects .bolis.yml and .bolisignore ignore patterns unless --no-ignore is passed. --no-ignore never bypasses built-in hard exclusions (.git/**, escaping symlinks and binary files). For unsupported file extensions, bolis skeleton skips raw body dumps and notes skipped files in a summary or warnings list. For supported source files with syntax errors, bolis emits a warning and falls back to raw lines capped by --max-lines. The text and md output starts each file section with # and the relative path, then gives the canonical surface lines. --paths-only prints only the matched relative paths. --max-lines <N> caps output lines with an explicit truncation notice, or sets truncated to true in valid JSON output. When inputs match zero files, bolis exits with code 1.'
+statement: 'bolis skeleton extracts and prints the canonical surface for each specified file, directory or glob in deterministic lexicographical POSIX path order. bolis respects .bolis.yml, .gitignore and .bolisignore ignore patterns unless --no-ignore is passed. --no-ignore never bypasses built-in hard exclusions (.git/**, escaping symlinks and binary files). For unsupported file extensions, bolis skeleton skips raw body dumps and notes skipped files in a summary or warnings list. For supported source files with syntax errors, bolis emits a warning and falls back to raw lines capped by --max-lines. The text and md output starts each file section with # and the relative path, then gives the canonical surface lines. --paths-only prints only the matched relative paths. --max-lines <N> caps output lines with an explicit truncation notice, or sets truncated to true in valid JSON output. When inputs match zero files, bolis exits with code 1.'
 terms:
   - Skeleton output
 invariants:
   - id: CLI-SKEL-001.I1
     text: 'bolis skeleton sorts matched files lexicographically by POSIX relative path. Skeleton output for each file begins with a # heading line that contains the relative path.'
   - id: CLI-SKEL-001.I2
-    text: bolis skeleton applies .bolis.yml and .bolisignore patterns unless --no-ignore is passed. --no-ignore never bypasses built-in hard exclusions.
+    text: bolis skeleton applies .bolis.yml, .gitignore and .bolisignore patterns unless --no-ignore is passed. --no-ignore never bypasses built-in hard exclusions.
   - id: CLI-SKEL-001.I3
     text: --paths-only prints only matched relative paths. --max-lines caps output with an explicit truncation notice in text and md, or sets truncated true in valid JSON.
   - id: CLI-SKEL-001.I4

@@ -18,7 +18,7 @@ Deterministic filesystem scanning, YAML frontmatter parsing, Tree-sitter surface
 
 ## Key files
 
-- `src/config.rs` — loads optional `.bolis.yml` (v1), enforces resource bounds (`max_file_bytes`, `max_depth`, `max_watched_files`), and compiles ignore matchers (`DEFAULT_IGNORE`, config `ignore`, optional `.bolisignore`, and per-document `ignore`).
+- `src/config.rs` — loads optional `.bolis.yml` (v1), enforces resource bounds (`max_file_bytes`, `max_depth`, `max_watched_files`), and compiles ignore matchers (`DEFAULT_IGNORE` or config `ignore`, optional root `.gitignore`, optional `.bolisignore`, and per-document `ignore`).
 - `src/error.rs` — `BolisError` variants and `exit_code()` mapping (`Validation` → `1`; `Config`/`Io`/`ResourceBound`/`PathEscape` → `2`).
 - `src/fsutil.rs` — repo root discovery/canonicalization, path confinement (`resolve_existing_inside`, `resolve_write_inside`), and bounded `walk_repo` with cyclic/escaping symlink protection.
 - `src/frontmatter.rs` — parses YAML frontmatter at byte offset 0 (`parse_document`), validates `watches`/`ignore`/`hash_mode`/`code_hash`, and surgically updates only the top-level `code_hash` line (`set_code_hash`).
@@ -38,7 +38,7 @@ Deterministic filesystem scanning, YAML frontmatter parsing, Tree-sitter surface
 
 ## Gotchas & invariants
 
-- **Never reads `.gitignore`:** ignore precedence is strictly `.bolis.yml` (or `DEFAULT_IGNORE`) → `.bolisignore` → per-document `ignore` (with `!path` negation).
+- **Ignore precedence:** after built-in hard exclusions (`.git/**`, etc.), global ignores apply in order: `.bolis.yml` `ignore` (or `DEFAULT_IGNORE`) → root `.gitignore` → `.bolisignore` → per-document `ignore` (`!path` negation in later layers re-includes non-hard-excluded paths). Only root `.gitignore` is read, never nested `.gitignore` files or Git index state.
 - **Surface fallbacks:** unsupported text files and Tree-sitter parse errors fall back to raw leaf hashing (parse errors emit a `Warning`); binary files and oversized files are skipped in `surface` mode.
 - **No shell execution:** `src/git.rs` invokes `git` with argument arrays only and never runs commands from config.
 - **Backtick path rule (`src/refs.rs`):** inline backtick tokens containing `/` with no spaces or placeholders are verified as real paths when formatted like `./<path>`, matching a top-level repo entry, or ending with a file extension.

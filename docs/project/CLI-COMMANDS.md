@@ -12,7 +12,7 @@ watches:
   - "src/upgrade.rs"
   - "tests/**"
 hash_mode: surface
-code_hash: sha256:c7fdccd18b29c481845a5179ea6c3de771e30495f1bf710d9adac8c363ea2c72
+code_hash: sha256:18b109fe3834a36db3c814f77b62ee6535fff5ae70009f275b5b897ff51cf4ab
 ---
 # CLI commands & embedded skill
 

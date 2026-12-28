@@ -73,7 +73,7 @@ pub enum Command {
         #[arg(long)]
         paths_only: bool,
 
-        /// Ignore .bolis.yml and .bolisignore patterns. Built-in hard exclusions still apply.
+        /// Ignore .bolis.yml, .gitignore and .bolisignore patterns. Built-in hard exclusions still apply.
         #[arg(long)]
         no_ignore: bool,
 

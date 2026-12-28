@@ -113,6 +113,7 @@ code_hash: sha256:...
 
 - `watches` is required for a managed document and lists repository-relative glob patterns.
 - `ignore` is optional and uses gitignore syntax. A negation pattern `!path` re-includes a watched path.
+- Global ignores apply in order: `.bolis.yml` `ignore` (or the default list), root `.gitignore`, then `.bolisignore`; document `ignore` appends last.
 - `hash_mode` is `surface`, `raw`, or `paths` (default comes from `.bolis.yml`).
 - `code_hash` is managed exclusively by `bolis stamp`; never compute it by hand.
 - A Markdown file without `watches` is unmanaged, but its path references are still checked.

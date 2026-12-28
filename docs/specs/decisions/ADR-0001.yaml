@@ -5,15 +5,15 @@ status: proposed
 date: "2026-12-27"
 rev: 1
 context: bolis must compute identical code hashes across operating systems, locales, file systems and reformat changes. Line-based canonicalization alone breaks invariance when a signature wraps across multiple lines. Unspecified fallback prefixes and binary detection heuristics cause hash drift across implementations.
-decision: Compute the Merkle root as a domain-separated flat SHA-256 digest over sorted POSIX relative paths and leaf hashes. Canonicalize each extracted surface declaration into one single normalized line with comments removed, internal line breaks collapsed to spaces, block members separated by semicolons and trailing commas removed before closing delimiters. Use the raw leaf payload prefix when a surface-mode file falls back to raw mode, while the root header keeps the document hash_mode. Classify a file as binary when the first 8192 bytes contain a NUL byte or when the file bytes are not valid UTF-8. Never read .gitignore files so hashes never depend on Git state.
-consequences: Reformatted multi-line signatures keep the same code hash, and skeleton output matches the canonical surface format. Leaf payloads cannot collide between surface and raw fallback modes. Repositories that rely on .gitignore must declare equivalent exclusions in .bolis.yml or .bolisignore.
+decision: Compute the Merkle root as a domain-separated flat SHA-256 digest over sorted POSIX relative paths and leaf hashes. Canonicalize each extracted surface declaration into one single normalized line with comments removed, internal line breaks collapsed to spaces, block members separated by semicolons and trailing commas removed before closing delimiters. Use the raw leaf payload prefix when a surface-mode file falls back to raw mode, while the root header keeps the document hash_mode. Classify a file as binary when the first 8192 bytes contain a NUL byte or when the file bytes are not valid UTF-8. Read root .gitignore patterns as a global ignore layer after .bolis.yml ignore patterns and before .bolisignore patterns, without invoking git.
+consequences: Reformatted multi-line signatures keep the same code hash, and skeleton output matches the canonical surface format. Leaf payloads cannot collide between surface and raw fallback modes. Edits to a root .gitignore file can change watched file sets and code hashes. Repositories that need Git-independent ignores must declare exclusions in .bolis.yml, .bolisignore or per-document ignore.
 alternatives:
   - option: Binary Merkle tree
     reason: A flat sorted manifest hash is simpler, unambiguous and supports direct leaf-by-leaf diff comparisons without tree padding rules.
   - option: Preserve raw line breaks in surface canonicalization
     reason: Multi-line signature wrapping would invalidate hashes and contradict conformance test C-02.
-  - option: Read .gitignore automatically
-    reason: .gitignore rules depend on Git layout and nested repository semantics, which conflicts with Git-independent determinism.
+  - option: Apply nested .gitignore files or Git index state via git check-ignore
+    reason: Nested .gitignore rules and Git index state depend on Git layout, which conflicts with offline hashing without git invocation.
 links:
   - type: relates_to
     target: HSH-CANON-001
