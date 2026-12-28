@@ -45,12 +45,18 @@ bolis --help
 
 The script detects Linux `x86_64` or `aarch64`, downloads the matching GitHub Release archive, verifies its SHA-256 checksum against `SHA256SUMS`, and installs `bolis` to `~/.local/bin/bolis`. Customize with `BOLIS_INSTALL_DIR=/usr/local/bin` or pin a release in CI with `BOLIS_VERSION=0.1.2`.
 
-Download and extract an archive manually if you prefer:
+Download, verify and extract an archive manually if you prefer:
 
 ```bash
 mkdir -p ~/.local/bin
+tmp_dir="$(mktemp -d)"
 curl -fsSL https://github.com/JLugagne/bolis/releases/latest/download/bolis-x86_64-unknown-linux-gnu.tar.gz \
-  | tar -xz -C ~/.local/bin
+  -o "${tmp_dir}/bolis-x86_64-unknown-linux-gnu.tar.gz"
+curl -fsSL https://github.com/JLugagne/bolis/releases/latest/download/SHA256SUMS \
+  -o "${tmp_dir}/SHA256SUMS"
+(cd "${tmp_dir}" && grep ' bolis-x86_64-unknown-linux-gnu.tar.gz$' SHA256SUMS | sha256sum -c -)
+tar -xzf "${tmp_dir}/bolis-x86_64-unknown-linux-gnu.tar.gz" -C ~/.local/bin bolis
+rm -rf "${tmp_dir}"
 bolis --help
 ```
 

@@ -6,7 +6,7 @@ watches:
   - "scripts/**"
   - ".github/**"
 hash_mode: raw
-code_hash: sha256:a077f6f3b254ee1f8577ebb23cba6bcf6a522dfdf8eccdc77018e84b73c5d788
+code_hash: sha256:d1752e82978cc009b2fff437ac10d88cffdebf254337de1237047b340e452d0a
 ---
 # Development workflow
 
@@ -50,4 +50,4 @@ Shared Cargo registry and target caches persist in the gitignored `.docker-cache
 - `.github/workflows/ci.yml` runs `fmt`, `clippy`, `test`, `lint-doc`, and builds both `runtime` and `distroless` Docker images (smoke-testing `bolis check` on `distroless`).
 - `.github/dependabot.yml` updates Cargo, Docker, and GitHub Actions with a 3-day cooldown (CVE updates bypass cooldown; Cargo minor/patch grouped as `deps(scope)`).
 - `.github/workflows/dependabot-automerge.yml` approves and squash-merges Dependabot PRs after CI passes, then dispatches `.github/workflows/auto-tag.yml` (needed because `GITHUB_TOKEN` pushes do not trigger push workflows).
-- `.github/workflows/auto-tag.yml` tags `v<version>` from `Cargo.toml` on `main` and dispatches `.github/workflows/release.yml` to publish `bolis-<target>.tar.gz` + `SHA256SUMS` and multi-arch `distroless` images (`ghcr.io/jlugagne/bolis:latest` and `:v<version>`).
+- `.github/workflows/auto-tag.yml` tags `v<version>` from `Cargo.toml` on `main` and dispatches `.github/workflows/release.yml` to publish `bolis-<target>.tar.gz` + `SHA256SUMS` and multi-arch `distroless` images (`ghcr.io/jlugagne/bolis:latest` and `:v<version>`). Release runs are serialized per tag, archives are packed deterministically, binaries publish only after `build` and `docker-build` succeed, existing release assets are never overwritten (re-runs on a published tag fail instead of clobbering checksums), and `SHA256SUMS` is re-verified against the published release after upload.
