@@ -1,22 +1,25 @@
 version: 2
 
+# Regular version updates: weekly on Monday, grouped per ecosystem into a single
+# PR, with at most 1 version-update PR open per ecosystem at a time.
+# Security (CVE) updates are unaffected by schedule, cooldown, groups and
+# open-pull-requests-limit: they open immediately and auto-merge once CI passes.
 updates:
-  # Version updates wait 3 days after a release.
-  # Dependabot security (CVE) updates bypass cooldown automatically.
   - package-ecosystem: "cargo"
     directory: "/"
     schedule:
-      interval: "daily"
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "UTC"
     cooldown:
       default-days: 3
-    open-pull-requests-limit: 10
+    open-pull-requests-limit: 1
     groups:
-      cargo-minor-patch:
+      cargo-dependencies:
+        applies-to: "version-updates"
         patterns:
           - "*"
-        update-types:
-          - "minor"
-          - "patch"
     commit-message:
       prefix: "deps"
       include: "scope"
@@ -25,12 +28,30 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "UTC"
     cooldown:
       default-days: 3
+    open-pull-requests-limit: 1
+    groups:
+      docker-dependencies:
+        applies-to: "version-updates"
+        patterns:
+          - "*"
 
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "UTC"
     cooldown:
       default-days: 3
+    open-pull-requests-limit: 1
+    groups:
+      github-actions-dependencies:
+        applies-to: "version-updates"
+        patterns:
+          - "*"

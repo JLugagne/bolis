@@ -5,6 +5,16 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      bump:
+        description: SemVer part to bump when Cargo.toml version is already tagged
+        required: false
+        default: patch
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
 
 permissions:
   contents: write
@@ -16,25 +26,92 @@ concurrency:
 
 jobs:
   tag:
+    if: ${{ github.event_name != 'push' || !contains(github.event.head_commit.message, 'chore(release):') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
-      - name: Create version tag and dispatch release when missing
+          ref: main
+      - name: Bump version if needed, tag and dispatch release
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
+          BUMP: ${{ github.event.inputs.bump || 'patch' }}
         run: |
           set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git fetch origin main
+          git fetch --tags origin
+          git checkout -B main origin/main
+
+          tag_exists() {
+            git rev-parse -q --verify "refs/tags/v$1" >/dev/null
+          }
+          release_exists() {
+            gh release view "v$1" --repo "${REPOSITORY}" >/dev/null 2>&1
+          }
+
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
-          tag="v${version}"
-          if ! git rev-parse -q --verify "refs/tags/${tag}" >/dev/null; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git tag -a "${tag}" -m "Release ${tag}"
-            git push origin "refs/tags/${tag}"
+
+          # Respect an explicit version bump committed in the PR; otherwise bump automatically.
+          if tag_exists "${version}" || release_exists "${version}"; then
+            while true; do
+              version=$(python3 -c '
+          import sys
+          major, minor, patch = (int(x) for x in sys.argv[1].split("-")[0].split("+")[0].split("."))
+          bump = sys.argv[2]
+          if bump == "major":
+              major, minor, patch = major + 1, 0, 0
+          elif bump == "minor":
+              minor, patch = minor + 1, 0
+          else:
+              patch += 1
+          print(f"{major}.{minor}.{patch}")
+          ' "${version}" "${BUMP}")
+              if ! tag_exists "${version}" && ! release_exists "${version}"; then
+                break
+              fi
+            done
+
+            python3 -c '
+          import re, sys
+          v = sys.argv[1]
+          with open("Cargo.toml") as f:
+              text = f.read()
+          text, n = re.subn(r"(\[package\][^\[]*?^version\s*=\s*\")[^\"]*(\")", lambda m: m.group(1) + v + m.group(2), text, count=1, flags=re.S | re.M)
+          assert n == 1, "package version not found in Cargo.toml"
+          with open("Cargo.toml", "w") as f:
+              f.write(text)
+          with open("Cargo.lock") as f:
+              lock = f.read()
+          lock, n = re.subn(r"(\[\[package\]\]\nname = \"bolis\"\nversion = \")[^\"]*(\")", lambda m: m.group(1) + v + m.group(2), lock, count=1)
+          assert n == 1, "bolis package not found in Cargo.lock"
+          with open("Cargo.lock", "w") as f:
+              f.write(lock)
+          ' "${version}"
+
+            git add Cargo.toml Cargo.lock
+            git commit -m "chore(release): v${version}"
+
+            pushed=false
+            for attempt in 1 2 3; do
+              if git pull --rebase origin main && git push origin HEAD:main; then
+                pushed=true
+                break
+              fi
+              sleep 3
+            done
+            if [ "${pushed}" != "true" ]; then
+              echo "Failed to push version bump commit to main after retries" >&2
+              exit 1
+            fi
           fi
-          if ! gh release view "${tag}" --repo "${REPOSITORY}" >/dev/null 2>&1; then
-            gh workflow run release.yml --ref main --repo "${REPOSITORY}" -f tag="${tag}"
-          fi
+
+          git tag -a "v${version}" -m "Release v${version}"
+          git push origin "refs/tags/v${version}"
+
+          # GITHUB_TOKEN tag pushes do not trigger push-tag workflows; dispatch explicitly.
+          gh workflow run release.yml --ref main --repo "${REPOSITORY}" -f tag="v${version}"

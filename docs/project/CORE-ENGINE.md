@@ -8,9 +8,8 @@ watches:
   - "src/hash.rs"
   - "src/refs.rs"
   - "src/surface.rs"
-  - "Cargo.toml"
 hash_mode: surface
-code_hash: sha256:240d45228f9a5314ed0ac0e183d7b6e8c42442adde4bb5dba0d586bf6b51849e
+code_hash: sha256:622fabb1732ee393a88d6cea591796ad2beb630d6c4c9249adda52b2aa70c416
 ---
 # Core engine
 

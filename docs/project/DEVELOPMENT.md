@@ -6,7 +6,7 @@ watches:
   - "scripts/**"
   - ".github/**"
 hash_mode: raw
-code_hash: sha256:d1752e82978cc009b2fff437ac10d88cffdebf254337de1237047b340e452d0a
+code_hash: sha256:e2d3f8a8ffc225a7452bf19d2acdab213c3a808eb2a4e5df5cd64230b2c6df3a
 ---
 # Development workflow
 
@@ -48,6 +48,6 @@ Shared Cargo registry and target caches persist in the gitignored `.docker-cache
 ## CI & release automation
 
 - `.github/workflows/ci.yml` runs `fmt`, `clippy`, `test`, `lint-doc`, and builds both `runtime` and `distroless` Docker images (smoke-testing `bolis check` on `distroless`).
-- `.github/dependabot.yml` updates Cargo, Docker, and GitHub Actions with a 3-day cooldown (CVE updates bypass cooldown; Cargo minor/patch grouped as `deps(scope)`).
+- `.github/dependabot.yml` runs version updates weekly (Monday 06:00 UTC) for Cargo, Docker, and GitHub Actions, grouped per ecosystem (`version-updates` only) with `open-pull-requests-limit: 1` and a 3-day cooldown. Security (CVE) updates bypass schedule, cooldown, grouping and the open-PR limit, so they open immediately.
 - `.github/workflows/dependabot-automerge.yml` approves and squash-merges Dependabot PRs after CI passes, then dispatches `.github/workflows/auto-tag.yml` (needed because `GITHUB_TOKEN` pushes do not trigger push workflows).
-- `.github/workflows/auto-tag.yml` tags `v<version>` from `Cargo.toml` on `main` and dispatches `.github/workflows/release.yml` to publish `bolis-<target>.tar.gz` + `SHA256SUMS` and multi-arch `distroless` images (`ghcr.io/jlugagne/bolis:latest` and `:v<version>`). Release runs are serialized per tag, archives are packed deterministically, binaries publish only after `build` and `docker-build` succeed, existing release assets are never overwritten (re-runs on a published tag fail instead of clobbering checksums), and `SHA256SUMS` is re-verified against the published release after upload.
+- `.github/workflows/auto-tag.yml` runs on every push to `main` and on Dependabot dispatch (`workflow_dispatch` also accepts `bump: patch|minor|major`). If `Cargo.toml` version already has a tag or release, it bumps that SemVer component in `Cargo.toml` and `Cargo.lock`, commits `chore(release): v<version>` to `main`, and pushes an annotated `v<version>` tag (an explicit version bump in the PR is tagged as-is). It dispatches `.github/workflows/release.yml` to publish `bolis-<target>.tar.gz` + `SHA256SUMS` and multi-arch `distroless` images (`ghcr.io/jlugagne/bolis:latest` and `:v<version>`). Release runs are serialized per tag, archives are packed deterministically, binaries publish only after `build` and `docker-build` succeed, existing release assets are never overwritten (re-runs on a published tag fail instead of clobbering checksums), and `SHA256SUMS` is re-verified against the published release after upload.
