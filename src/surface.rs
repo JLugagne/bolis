@@ -49,9 +49,40 @@ impl Lang {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DisplayLine {
+    pub text: String,
+    pub line: usize,
+}
+
+#[derive(Debug, Clone)]
+struct SurfaceEntry {
+    canonical: String,
+    display: Vec<DisplayLine>,
+}
+
+impl SurfaceEntry {
+    fn single(node: Node, text: String) -> Self {
+        let line = node.start_position().row + 1;
+        Self {
+            canonical: text.clone(),
+            display: vec![DisplayLine { text, line }],
+        }
+    }
+
+    fn retext(&self, text: String) -> Self {
+        let line = self.display.first().map(|line| line.line).unwrap_or(1);
+        Self {
+            canonical: text.clone(),
+            display: vec![DisplayLine { text, line }],
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct SurfaceResult {
     pub lines: Vec<String>,
+    pub display: Vec<DisplayLine>,
     pub parse_error: bool,
 }
 
@@ -61,18 +92,21 @@ pub fn extract_surface(source: &str, lang: Lang) -> SurfaceResult {
     if parser.set_language(&language).is_err() {
         return SurfaceResult {
             lines: Vec::new(),
+            display: Vec::new(),
             parse_error: true,
         };
     }
     let Some(tree) = parser.parse(source.as_bytes(), None) else {
         return SurfaceResult {
             lines: Vec::new(),
+            display: Vec::new(),
             parse_error: true,
         };
     };
     if tree.root_node().has_error() {
         return SurfaceResult {
             lines: Vec::new(),
+            display: Vec::new(),
             parse_error: true,
         };
     }
@@ -80,15 +114,24 @@ pub fn extract_surface(source: &str, lang: Lang) -> SurfaceResult {
         source: source.as_bytes(),
     };
     let root = tree.root_node();
-    let mut lines = match lang {
+    let entries = match lang {
         Lang::Go => extract_go(root, &ctx),
         Lang::TypeScript | Lang::Tsx | Lang::JavaScript => extract_ts(root, &ctx),
         Lang::Rust => extract_rust(root, &ctx),
         Lang::Zig => extract_zig(root, &ctx),
     };
-    lines.retain(|line| !line.trim().is_empty());
+    let mut lines = Vec::new();
+    let mut display = Vec::new();
+    for entry in entries {
+        if entry.canonical.trim().is_empty() {
+            continue;
+        }
+        lines.push(entry.canonical);
+        display.extend(entry.display);
+    }
     SurfaceResult {
         lines,
+        display,
         parse_error: false,
     }
 }
@@ -346,7 +389,7 @@ fn first_char_uppercase(node: Node, ctx: &Ctx) -> bool {
 // Go
 // ---------------------------------------------------------------------------
 
-fn extract_go(root: Node, ctx: &Ctx) -> Vec<String> {
+fn extract_go(root: Node, ctx: &Ctx) -> Vec<SurfaceEntry> {
     let mut lines = Vec::new();
     let mut cursor = root.walk();
     for child in root.named_children(&mut cursor) {
@@ -354,7 +397,7 @@ fn extract_go(root: Node, ctx: &Ctx) -> Vec<String> {
             "package_clause" => {
                 let line = render_filtered(child, ctx, &[], &[]);
                 if !line.is_empty() {
-                    lines.push(finalize_line(line));
+                    lines.push(SurfaceEntry::single(child, finalize_line(line)));
                 }
             }
             "const_declaration" | "var_declaration" => {
@@ -372,7 +415,10 @@ fn extract_go(root: Node, ctx: &Ctx) -> Vec<String> {
                                 continue;
                             }
                             let rendered = render_go_type_spec(spec, ctx);
-                            lines.push(finalize_line(format!("type {rendered}")));
+                            lines.push(SurfaceEntry::single(
+                                spec,
+                                finalize_line(format!("type {rendered}")),
+                            ));
                         }
                         _ => {}
                     }
@@ -386,7 +432,7 @@ fn extract_go(root: Node, ctx: &Ctx) -> Vec<String> {
                     continue;
                 }
                 let line = render_filtered(child, ctx, &["block"], &["body"]);
-                lines.push(finalize_line(line));
+                lines.push(SurfaceEntry::single(child, finalize_line(line)));
             }
             "method_declaration" => {
                 let Some(name) = child.child_by_field_name("name") else {
@@ -396,7 +442,7 @@ fn extract_go(root: Node, ctx: &Ctx) -> Vec<String> {
                     continue;
                 }
                 let line = render_filtered(child, ctx, &["block"], &["body"]);
-                lines.push(finalize_line(line));
+                lines.push(SurfaceEntry::single(child, finalize_line(line)));
             }
             _ => {}
         }
@@ -404,7 +450,7 @@ fn extract_go(root: Node, ctx: &Ctx) -> Vec<String> {
     lines
 }
 
-fn extract_go_value_decl(node: Node, ctx: &Ctx, lines: &mut Vec<String>) {
+fn extract_go_value_decl(node: Node, ctx: &Ctx, lines: &mut Vec<SurfaceEntry>) {
     let keyword = if node.kind() == "const_declaration" {
         "const"
     } else {
@@ -448,7 +494,10 @@ fn extract_go_value_decl(node: Node, ctx: &Ctx, lines: &mut Vec<String>) {
                 Some(type_text) => format!("{name} {type_text}"),
                 None => name,
             };
-            lines.push(finalize_line(format!("{keyword} {rendered}")));
+            lines.push(SurfaceEntry::single(
+                spec,
+                finalize_line(format!("{keyword} {rendered}")),
+            ));
         }
     }
 }
@@ -583,7 +632,7 @@ fn go_embedded_exported(node: Node, ctx: &Ctx) -> bool {
 // TypeScript / JavaScript
 // ---------------------------------------------------------------------------
 
-fn extract_ts(root: Node, ctx: &Ctx) -> Vec<String> {
+fn extract_ts(root: Node, ctx: &Ctx) -> Vec<SurfaceEntry> {
     let locals = collect_ts_locals(root, ctx);
     let mut emitted_locals: HashSet<String> = HashSet::new();
     let mut lines = Vec::new();
@@ -602,8 +651,8 @@ fn extract_ts(root: Node, ctx: &Ctx) -> Vec<String> {
     lines
 }
 
-fn collect_ts_locals(root: Node, ctx: &Ctx) -> BTreeMap<String, Vec<String>> {
-    let mut locals: BTreeMap<String, Vec<String>> = BTreeMap::new();
+fn collect_ts_locals(root: Node, ctx: &Ctx) -> BTreeMap<String, Vec<SurfaceEntry>> {
+    let mut locals: BTreeMap<String, Vec<SurfaceEntry>> = BTreeMap::new();
     let mut cursor = root.walk();
     for child in root.named_children(&mut cursor) {
         match child.kind() {
@@ -614,7 +663,7 @@ fn collect_ts_locals(root: Node, ctx: &Ctx) -> BTreeMap<String, Vec<String>> {
                         locals
                             .entry(trim_text(name, ctx))
                             .or_default()
-                            .push(rendered);
+                            .push(SurfaceEntry::single(child, rendered));
                     }
                 }
             }
@@ -625,7 +674,7 @@ fn collect_ts_locals(root: Node, ctx: &Ctx) -> BTreeMap<String, Vec<String>> {
                         locals
                             .entry(trim_text(name, ctx))
                             .or_default()
-                            .push(rendered);
+                            .push(SurfaceEntry::single(child, rendered));
                     }
                 }
             }
@@ -636,7 +685,7 @@ fn collect_ts_locals(root: Node, ctx: &Ctx) -> BTreeMap<String, Vec<String>> {
                         locals
                             .entry(trim_text(name, ctx))
                             .or_default()
-                            .push(rendered);
+                            .push(SurfaceEntry::single(child, rendered));
                     }
                 }
             }
@@ -647,7 +696,7 @@ fn collect_ts_locals(root: Node, ctx: &Ctx) -> BTreeMap<String, Vec<String>> {
                         locals
                             .entry(trim_text(name, ctx))
                             .or_default()
-                            .push(rendered);
+                            .push(SurfaceEntry::single(child, rendered));
                     }
                 }
             }
@@ -659,7 +708,7 @@ fn collect_ts_locals(root: Node, ctx: &Ctx) -> BTreeMap<String, Vec<String>> {
                         locals
                             .entry(trim_text(name, ctx))
                             .or_default()
-                            .push(rendered);
+                            .push(SurfaceEntry::single(child, rendered));
                     }
                 }
             }
@@ -680,7 +729,7 @@ fn collect_ts_locals(root: Node, ctx: &Ctx) -> BTreeMap<String, Vec<String>> {
                         locals
                             .entry(trim_text(name_node, ctx))
                             .or_default()
-                            .push(finalize_line(rendered));
+                            .push(SurfaceEntry::single(decl, finalize_line(rendered)));
                     }
                 }
             }
@@ -692,16 +741,16 @@ fn collect_ts_locals(root: Node, ctx: &Ctx) -> BTreeMap<String, Vec<String>> {
 
 fn emit_ts_local(
     name: &str,
-    locals: &BTreeMap<String, Vec<String>>,
+    locals: &BTreeMap<String, Vec<SurfaceEntry>>,
     emitted: &mut HashSet<String>,
-    lines: &mut Vec<String>,
+    lines: &mut Vec<SurfaceEntry>,
 ) {
     if !emitted.insert(name.to_string()) {
         return;
     }
     if let Some(decls) = locals.get(name) {
         for decl in decls {
-            if !decl.is_empty() {
+            if !decl.canonical.is_empty() {
                 lines.push(decl.clone());
             }
         }
@@ -725,12 +774,23 @@ fn render_ts_callable_signature(node: Node, ctx: &Ctx) -> String {
     join_tokens(&parts)
 }
 
+fn prefix_entry(entry: SurfaceEntry, prefix: &str) -> SurfaceEntry {
+    let mut rendered = entry.canonical.trim().to_string();
+    if let Some(rest) = rendered.strip_prefix("export ") {
+        rendered = rest.to_string();
+    }
+    if let Some(rest) = rendered.strip_prefix("default ") {
+        rendered = rest.to_string();
+    }
+    entry.retext(finalize_line(format!("{prefix}{rendered}")))
+}
+
 fn extract_ts_export(
     node: Node,
     ctx: &Ctx,
-    locals: &BTreeMap<String, Vec<String>>,
+    locals: &BTreeMap<String, Vec<SurfaceEntry>>,
     emitted_locals: &mut HashSet<String>,
-    lines: &mut Vec<String>,
+    lines: &mut Vec<SurfaceEntry>,
 ) {
     let is_default = has_direct_token(node, "default");
     let prefix = if is_default {
@@ -742,38 +802,44 @@ fn extract_ts_export(
     if let Some(decl) = declaration {
         let rendered = match decl.kind() {
             "type_alias_declaration" => {
-                vec![render_filtered(decl, ctx, &[], &[])]
+                vec![SurfaceEntry::single(
+                    decl,
+                    render_filtered(decl, ctx, &[], &[]),
+                )]
             }
             "interface_declaration" => {
-                vec![render_ts_interface(decl, ctx)]
+                vec![SurfaceEntry::single(decl, render_ts_interface(decl, ctx))]
             }
             "enum_declaration" => {
-                vec![render_ts_enum(decl, ctx)]
+                vec![SurfaceEntry::single(decl, render_ts_enum(decl, ctx))]
             }
             "class_declaration" | "abstract_class_declaration" => {
-                vec![render_ts_class(decl, ctx)]
+                vec![SurfaceEntry::single(decl, render_ts_class(decl, ctx))]
             }
             "function_declaration" | "generator_function_declaration" | "function_signature" => {
-                vec![render_filtered(decl, ctx, &["statement_block"], &["body"])]
+                vec![SurfaceEntry::single(
+                    decl,
+                    render_filtered(decl, ctx, &["statement_block"], &["body"]),
+                )]
             }
             "lexical_declaration" | "variable_declaration" => render_ts_variables(decl, ctx),
             _ => {
-                vec![render_filtered(
+                vec![SurfaceEntry::single(
                     decl,
-                    ctx,
-                    &["statement_block", "class_body"],
-                    &["body", "value"],
+                    render_filtered(
+                        decl,
+                        ctx,
+                        &["statement_block", "class_body"],
+                        &["body", "value"],
+                    ),
                 )]
             }
         };
-        for rendered in rendered {
-            let rendered = rendered.trim();
-            if rendered.is_empty() {
+        for entry in rendered {
+            if entry.canonical.trim().is_empty() {
                 continue;
             }
-            let rendered = rendered.strip_prefix("export ").unwrap_or(rendered);
-            let rendered = rendered.strip_prefix("default ").unwrap_or(rendered);
-            lines.push(finalize_line(format!("{prefix}{rendered}")));
+            lines.push(prefix_entry(entry, prefix));
         }
         return;
     }
@@ -782,7 +848,7 @@ fn extract_ts_export(
     if node.child_by_field_name("source").is_some() {
         let rendered = render_filtered(node, ctx, &["statement_block"], &["body"]);
         if !rendered.is_empty() {
-            lines.push(finalize_line(rendered));
+            lines.push(SurfaceEntry::single(node, finalize_line(rendered)));
         }
         return;
     }
@@ -801,7 +867,7 @@ fn extract_ts_export(
             }
             let rendered = render_filtered(node, ctx, &["statement_block"], &["body"]);
             if !rendered.is_empty() {
-                lines.push(finalize_line(rendered));
+                lines.push(SurfaceEntry::single(node, finalize_line(rendered)));
             }
             return;
         }
@@ -813,20 +879,29 @@ fn extract_ts_export(
             "identifier" => {
                 let ident = trim_text(value, ctx);
                 emit_ts_local(&ident, locals, emitted_locals, lines);
-                lines.push(finalize_line(format!("export default {ident}")));
+                lines.push(SurfaceEntry::single(
+                    node,
+                    finalize_line(format!("export default {ident}")),
+                ));
                 return;
             }
             "arrow_function" | "function_expression" | "generator_function" => {
                 let sig = render_ts_callable_signature(value, ctx);
                 if !sig.is_empty() {
-                    lines.push(finalize_line(format!("export default {sig}")));
+                    lines.push(SurfaceEntry::single(
+                        node,
+                        finalize_line(format!("export default {sig}")),
+                    ));
                 }
                 return;
             }
             "class" => {
                 let rendered = render_ts_class(value, ctx);
                 if !rendered.is_empty() {
-                    lines.push(finalize_line(format!("export default {rendered}")));
+                    lines.push(SurfaceEntry::single(
+                        node,
+                        finalize_line(format!("export default {rendered}")),
+                    ));
                 }
                 return;
             }
@@ -836,16 +911,16 @@ fn extract_ts_export(
 
     let rendered = render_filtered(node, ctx, &["statement_block"], &["body"]);
     if !rendered.is_empty() {
-        lines.push(finalize_line(rendered));
+        lines.push(SurfaceEntry::single(node, finalize_line(rendered)));
     }
 }
 
 fn extract_cjs_export(
     stmt: Node,
     ctx: &Ctx,
-    locals: &BTreeMap<String, Vec<String>>,
+    locals: &BTreeMap<String, Vec<SurfaceEntry>>,
     emitted_locals: &mut HashSet<String>,
-    lines: &mut Vec<String>,
+    lines: &mut Vec<SurfaceEntry>,
 ) {
     let mut cursor = stmt.walk();
     let Some(expr) = stmt
@@ -872,18 +947,27 @@ fn extract_cjs_export(
         "identifier" => {
             let ident = trim_text(right, ctx);
             emit_ts_local(&ident, locals, emitted_locals, lines);
-            lines.push(finalize_line(format!("{left_text} = {ident}")));
+            lines.push(SurfaceEntry::single(
+                stmt,
+                finalize_line(format!("{left_text} = {ident}")),
+            ));
         }
         "arrow_function" | "function_expression" | "generator_function" => {
             let sig = render_ts_callable_signature(right, ctx);
             if !sig.is_empty() {
-                lines.push(finalize_line(format!("{left_text} = {sig}")));
+                lines.push(SurfaceEntry::single(
+                    stmt,
+                    finalize_line(format!("{left_text} = {sig}")),
+                ));
             }
         }
         "class" => {
             let rendered = render_ts_class(right, ctx);
             if !rendered.is_empty() {
-                lines.push(finalize_line(format!("{left_text} = {rendered}")));
+                lines.push(SurfaceEntry::single(
+                    stmt,
+                    finalize_line(format!("{left_text} = {rendered}")),
+                ));
             }
         }
         "object" => {
@@ -949,16 +1033,19 @@ fn extract_cjs_export(
                 }
             }
             if members.is_empty() {
-                lines.push(finalize_line(format!("{left_text} = {{}}")));
+                lines.push(SurfaceEntry::single(
+                    stmt,
+                    finalize_line(format!("{left_text} = {{}}")),
+                ));
             } else {
-                lines.push(finalize_line(format!(
-                    "{left_text} = {{ {} }}",
-                    members.join("; ")
-                )));
+                lines.push(SurfaceEntry::single(
+                    stmt,
+                    finalize_line(format!("{left_text} = {{ {} }}", members.join("; "))),
+                ));
             }
         }
         _ => {
-            lines.push(finalize_line(left_text));
+            lines.push(SurfaceEntry::single(stmt, finalize_line(left_text)));
         }
     }
 }
@@ -1137,7 +1224,7 @@ fn render_ts_variable_declarator(keyword: &str, child: Node, ctx: &Ctx) -> Optio
     }
 }
 
-fn render_ts_variables(node: Node, ctx: &Ctx) -> Vec<String> {
+fn render_ts_variables(node: Node, ctx: &Ctx) -> Vec<SurfaceEntry> {
     let keyword = ts_var_keyword(node);
     let mut out = Vec::new();
     let mut cursor = node.walk();
@@ -1146,7 +1233,7 @@ fn render_ts_variables(node: Node, ctx: &Ctx) -> Vec<String> {
             continue;
         }
         if let Some(rendered) = render_ts_variable_declarator(&keyword, child, ctx) {
-            out.push(rendered);
+            out.push(SurfaceEntry::single(child, rendered));
         }
     }
     out
@@ -1156,11 +1243,11 @@ fn render_ts_variables(node: Node, ctx: &Ctx) -> Vec<String> {
 // Rust
 // ---------------------------------------------------------------------------
 
-fn extract_rust(root: Node, ctx: &Ctx) -> Vec<String> {
+fn extract_rust(root: Node, ctx: &Ctx) -> Vec<SurfaceEntry> {
     extract_rust_items(root, ctx)
 }
 
-fn extract_rust_items(container: Node, ctx: &Ctx) -> Vec<String> {
+fn extract_rust_items(container: Node, ctx: &Ctx) -> Vec<SurfaceEntry> {
     let mut lines = Vec::new();
     let mut cursor = container.walk();
     for child in container.named_children(&mut cursor) {
@@ -1174,43 +1261,63 @@ fn extract_rust_items(container: Node, ctx: &Ctx) -> Vec<String> {
                     if let Some(body) = child.child_by_field_name("body") {
                         let inner = extract_rust_items(body, ctx);
                         if inner.is_empty() {
-                            lines.push(finalize_line(format!("{header} {{}}")));
+                            lines.push(SurfaceEntry::single(
+                                child,
+                                finalize_line(format!("{header} {{}}")),
+                            ));
                         } else {
-                            lines.push(finalize_line(format!(
-                                "{header} {{ {} }}",
-                                inner.join("; ")
-                            )));
+                            let members: Vec<String> =
+                                inner.into_iter().map(|entry| entry.canonical).collect();
+                            lines.push(SurfaceEntry::single(
+                                child,
+                                finalize_line(format!(
+                                    "{header} {{ {} }}",
+                                    members.join("; ")
+                                )),
+                            ));
                         }
                     } else {
-                        lines.push(finalize_line(header));
+                        lines.push(SurfaceEntry::single(child, finalize_line(header)));
                     }
                 }
             }
             "struct_item" => {
                 if rust_is_public(child) {
-                    lines.push(finalize_line(render_rust_struct(child, ctx)));
+                    lines.push(SurfaceEntry::single(
+                        child,
+                        finalize_line(render_rust_struct(child, ctx)),
+                    ));
                 }
             }
             "union_item" => {
                 if rust_is_public(child) {
-                    lines.push(finalize_line(render_rust_struct(child, ctx)));
+                    lines.push(SurfaceEntry::single(
+                        child,
+                        finalize_line(render_rust_struct(child, ctx)),
+                    ));
                 }
             }
             "enum_item" => {
                 if rust_is_public(child) {
-                    lines.push(finalize_line(render_rust_enum(child, ctx)));
+                    lines.push(SurfaceEntry::single(
+                        child,
+                        finalize_line(render_rust_enum(child, ctx)),
+                    ));
                 }
             }
             "trait_item" => {
                 if rust_is_public(child) {
-                    lines.push(finalize_line(render_rust_trait(child, ctx)));
+                    lines.push(SurfaceEntry::single(
+                        child,
+                        finalize_line(render_rust_trait(child, ctx)),
+                    ));
                 }
             }
             "type_item" => {
                 if rust_is_public(child) {
                     let rendered = render_filtered(child, ctx, &[], &[]);
                     if !rendered.is_empty() {
-                        lines.push(finalize_line(rendered));
+                        lines.push(SurfaceEntry::single(child, finalize_line(rendered)));
                     }
                 }
             }
@@ -1219,7 +1326,7 @@ fn extract_rust_items(container: Node, ctx: &Ctx) -> Vec<String> {
                     let pieces = render_token_range(child, ctx, Some("value"), Some("="));
                     let rendered = join_tokens(&pieces);
                     if !rendered.is_empty() {
-                        lines.push(finalize_line(rendered));
+                        lines.push(SurfaceEntry::single(child, finalize_line(rendered)));
                     }
                 }
             }
@@ -1227,13 +1334,13 @@ fn extract_rust_items(container: Node, ctx: &Ctx) -> Vec<String> {
                 if rust_is_public(child) {
                     let rendered = render_filtered(child, ctx, &["block"], &["body"]);
                     if !rendered.is_empty() {
-                        lines.push(finalize_line(rendered));
+                        lines.push(SurfaceEntry::single(child, finalize_line(rendered)));
                     }
                 }
             }
             "impl_item" => {
                 if let Some(line) = render_rust_impl(child, ctx) {
-                    lines.push(finalize_line(line));
+                    lines.push(SurfaceEntry::single(child, finalize_line(line)));
                 }
             }
             _ => {}
@@ -1431,7 +1538,7 @@ fn render_rust_impl(node: Node, ctx: &Ctx) -> Option<String> {
 // Zig
 // ---------------------------------------------------------------------------
 
-fn extract_zig(root: Node, ctx: &Ctx) -> Vec<String> {
+fn extract_zig(root: Node, ctx: &Ctx) -> Vec<SurfaceEntry> {
     let mut lines = Vec::new();
     let mut cursor = root.walk();
     for child in root.named_children(&mut cursor) {
@@ -1440,8 +1547,8 @@ fn extract_zig(root: Node, ctx: &Ctx) -> Vec<String> {
                 if !has_direct_token(child, "pub") {
                     continue;
                 }
-                if let Some(line) = render_zig_variable(child, ctx) {
-                    lines.push(finalize_line(line));
+                if let Some(entry) = render_zig_variable(child, ctx) {
+                    lines.push(entry);
                 }
             }
             "function_declaration" => {
@@ -1450,7 +1557,7 @@ fn extract_zig(root: Node, ctx: &Ctx) -> Vec<String> {
                 }
                 let rendered = render_filtered(child, ctx, &["block"], &["body"]);
                 if !rendered.is_empty() {
-                    lines.push(finalize_line(rendered));
+                    lines.push(SurfaceEntry::single(child, finalize_line(rendered)));
                 }
             }
             _ => {}
@@ -1459,7 +1566,7 @@ fn extract_zig(root: Node, ctx: &Ctx) -> Vec<String> {
     lines
 }
 
-fn render_zig_variable(node: Node, ctx: &Ctx) -> Option<String> {
+fn render_zig_variable(node: Node, ctx: &Ctx) -> Option<SurfaceEntry> {
     let keyword = if has_direct_token(node, "const") {
         "const"
     } else if has_direct_token(node, "var") {
@@ -1507,20 +1614,40 @@ fn render_zig_variable(node: Node, ctx: &Ctx) -> Option<String> {
             "struct_declaration" | "enum_declaration" | "union_declaration"
         )
     {
-        let rendered = render_zig_container(value, ctx);
-        return Some(format!("pub {keyword} {name} = {rendered}"));
+        let (container, members) = render_zig_container(value, ctx);
+        let canonical = finalize_line(format!("pub {keyword} {name} = {container}"));
+        if members.is_empty() {
+            return Some(SurfaceEntry::single(node, canonical));
+        }
+        let header = container.split(" { ").next().unwrap_or(&container).to_string();
+        let mut display = Vec::new();
+        display.push(DisplayLine {
+            text: format!("pub {keyword} {name} = {header} {{"),
+            line: node.start_position().row + 1,
+        });
+        for (text, line) in members {
+            display.push(DisplayLine {
+                text: format!("  {text}"),
+                line,
+            });
+        }
+        display.push(DisplayLine {
+            text: "}".to_string(),
+            line: value.end_position().row + 1,
+        });
+        return Some(SurfaceEntry { canonical, display });
     }
     let mut pieces = vec!["pub".to_string(), keyword.to_string(), name];
     if !type_parts.is_empty() {
         pieces.push(":".to_string());
         pieces.extend(type_parts);
     }
-    Some(join_tokens(&pieces))
+    Some(SurfaceEntry::single(node, finalize_line(join_tokens(&pieces))))
 }
 
-fn render_zig_container(node: Node, ctx: &Ctx) -> String {
+fn render_zig_container(node: Node, ctx: &Ctx) -> (String, Vec<(String, usize)>) {
     let mut header_parts = Vec::new();
-    let mut members = Vec::new();
+    let mut members: Vec<(String, usize)> = Vec::new();
     let mut cursor = node.walk();
     for child in node.children(&mut cursor) {
         if is_comment_kind(child.kind()) {
@@ -1532,14 +1659,14 @@ fn render_zig_container(node: Node, ctx: &Ctx) -> String {
                 let pieces = render_token_range(child, ctx, Some("value"), Some("="));
                 let rendered = join_tokens(&pieces);
                 if !rendered.is_empty() {
-                    members.push(rendered);
+                    members.push((rendered, child.start_position().row + 1));
                 }
             }
             "function_declaration" => {
                 if has_direct_token(child, "pub") {
                     let rendered = render_filtered(child, ctx, &["block"], &["body"]);
                     if !rendered.is_empty() {
-                        members.push(rendered);
+                        members.push((rendered, child.start_position().row + 1));
                     }
                 }
             }
@@ -1548,8 +1675,12 @@ fn render_zig_container(node: Node, ctx: &Ctx) -> String {
     }
     let header = join_tokens(&header_parts);
     if members.is_empty() {
-        format!("{header} {{}}")
+        (format!("{header} {{}}"), members)
     } else {
-        format!("{header} {{ {} }}", members.join("; "))
+        let member_texts: Vec<&str> = members.iter().map(|(text, _)| text.as_str()).collect();
+        (
+            format!("{header} {{ {} }}", member_texts.join("; ")),
+            members,
+        )
     }
 }

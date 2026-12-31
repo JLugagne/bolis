@@ -2,10 +2,10 @@ id: CLI-SKEL-001
 domain: cli
 title: Skeleton prints canonical surfaces for files, directories and globs
 status: validated
-rev: 4
-validated_hash: 600bf7f3
+rev: 5
+validated_hash: 776a58a3
 glossary_hash: 2d441fe6
-statement: 'bolis skeleton extracts and prints the canonical surface for each specified file, directory or glob in deterministic lexicographical POSIX path order. bolis respects .bolis.yml, .gitignore and .bolisignore ignore patterns unless --no-ignore is passed. --no-ignore never bypasses built-in hard exclusions (.git/**, escaping symlinks and binary files). For unsupported file extensions, bolis skeleton skips raw body dumps and notes skipped files in a summary or warnings list. For supported source files with syntax errors, bolis emits a warning and falls back to raw lines capped by --max-lines. The text and md output starts each file section with # and the relative path, then gives the canonical surface lines. --paths-only prints only the matched relative paths. --max-lines <N> caps output lines with an explicit truncation notice, or sets truncated to true in valid JSON output. When inputs match zero files, bolis exits with code 1.'
+statement: 'bolis skeleton extracts and prints the canonical surface for each specified file, directory or glob in deterministic lexicographical POSIX path order. bolis respects .bolis.yml, .gitignore and .bolisignore ignore patterns unless --no-ignore is passed. --no-ignore never bypasses built-in hard exclusions (.git/**, escaping symlinks and binary files). For unsupported file extensions, bolis skeleton skips raw body dumps and notes skipped files in a summary or warnings list. For supported source files with syntax errors, bolis emits a warning and falls back to raw lines capped by --max-lines. The text and md output starts each file section with # and the relative path, then gives the canonical surface lines. Each skeleton line starts with L<line>: where <line> is the 1-based source line number of the declaration or member. Zig struct, enum and union containers print the header, each field or pub fn and the closing brace on separate lines. Line numbers are display metadata and do not change surface hashes. --paths-only prints only the matched relative paths. --max-lines <N> caps output lines with an explicit truncation notice, or sets truncated to true in valid JSON output. When inputs match zero files, bolis exits with code 1.'
 terms:
   - Skeleton output
 invariants:
@@ -17,6 +17,10 @@ invariants:
     text: --paths-only prints only matched relative paths. --max-lines caps output with an explicit truncation notice in text and md, or sets truncated true in valid JSON.
   - id: CLI-SKEL-001.I4
     text: bolis skeleton skips raw dumps of unsupported extensions and exits with code 1 when zero files match.
+  - id: CLI-SKEL-001.I5
+    text: 'Each emitted skeleton line starts with L<line>: where <line> is the 1-based source line number of the declaration or member. Line numbers are display metadata and do not change surface hashes.'
+  - id: CLI-SKEL-001.I6
+    text: Zig struct, enum and union containers print the header, each field or pub fn and the closing brace on separate lines. Each container member line gives its own 1-based source line number.
 scenarios:
   - id: CLI-SKEL-001.S1
     given: A directory contains one Go file with exported declarations.
@@ -38,6 +42,10 @@ scenarios:
     given: A directory contains only a package-lock.json file.
     when: bolis runs skeleton on the directory.
     then: bolis skips dumping the raw JSON body and reports the skipped unsupported file.
+  - id: CLI-SKEL-001.S6
+    given: A Zig file declares a pub const struct with fields and pub fn declarations.
+    when: bolis runs skeleton on the file.
+    then: Each field and pub fn appears on its own line with its 1-based source line number and the closing brace appears on a separate line.
 errors:
   - id: CLI-SKEL-001.E1
     when: The specified paths or globs match zero files.

@@ -27,7 +27,7 @@ Before running `ls`, `find`, or broad `grep` across the codebase:
    ```bash
    bolis skeleton <file|dir|glob>
    ```
-   Read full source files only for the files you need to edit or inspect in detail.
+   Each output line starts with `L<line>:` so you can open the exact source line directly with `Read` (`offset=L<line>`, `limit=...`) without a `grep -n` step. Zig containers print one field or `pub fn` per line. Read full source files only for the files you need to edit or inspect in detail.
 4. Treat `docs/project/` as read-only during regular implementation work unless the task asks to update docs or you are running a sync pass.
 
 ---

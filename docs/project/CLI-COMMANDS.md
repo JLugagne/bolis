@@ -12,7 +12,7 @@ watches:
   - "src/upgrade.rs"
   - "tests/**"
 hash_mode: surface
-code_hash: sha256:18b109fe3834a36db3c814f77b62ee6535fff5ae70009f275b5b897ff51cf4ab
+code_hash: sha256:2912c44c15cabd210a879ea167bb186e36f1fbe7bbee2a06b43196cdbca24ba8
 ---
 # CLI commands & embedded skill
 
@@ -25,7 +25,7 @@ Clap CLI schema, subcommand handlers (`init`, `check`, `diff`, `skeleton`, `stam
 - `src/init.rs` — scaffolds `.bolis.yml` and a stamped starter `docs/project/INDEX.md` (`hash_mode: paths`); skips existing files unless `--force`.
 - `src/check.rs` — discovers managed/unmanaged Markdown under `docs_dir` (or explicit document paths), validates frontmatter, hashes, and path references, warns (`doc_too_long`) when a document exceeds 90 lines, and emits `CheckResult`.
 - `src/diff.rs` — resolves each document's base commit via `src/git.rs`, filters watched changes, and renders surface diffs or `--full-diff` unified diffs capped by `--max-lines` (default `400`).
-- `src/skeleton.rs` — prints canonical public surfaces (or `--paths-only`) for explicit files, directories, or globs; supports `--no-ignore` and `--max-lines`.
+- `src/skeleton.rs` — prints canonical public surfaces (or `--paths-only`) for explicit files, directories, or globs; prefixes each line with `L<line>:` for direct source reads, splits Zig container fields and `pub fn` on separate lines, and supports `--no-ignore` and `--max-lines`.
 - `src/stamp.rs` — validates preconditions (frontmatter, non-empty watches, references), enforces `--require-reason-if-unedited` against the Git base commit when requested, and atomically writes the new `code_hash` via a sibling temp file.
 - `src/skill.rs` & `src/skill.md` — embeds `src/skill.md` via `include_str!`; `bolis skill` prints it and `bolis skill --install [--path DIR] [--force]` writes `SKILL.md` into the local `.claude` and `.agents` skill directories (or a custom `--path`).
 - `src/upgrade.rs` — queries GitHub Releases over HTTPS (latest or `--version <TAG>`), downloads the platform archive, verifies it against `SHA256SUMS`, extracts `bolis`, and atomically replaces the current executable; supports `--check`, `--force`, `GITHUB_TOKEN`, and output formats.

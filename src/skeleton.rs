@@ -10,6 +10,7 @@ use crate::config::Config;
 use crate::error::{Result, escape, io};
 use crate::fsutil::{RepoFile, path_to_rel, resolve_existing_inside, walk_repo};
 use crate::hash::{SkeletonFileResult, skeleton_for_file};
+use crate::surface::DisplayLine;
 
 #[derive(Debug, Serialize)]
 struct SkeletonDoc {
@@ -189,7 +190,8 @@ pub fn run(
 
     for file in &selected {
         match skeleton_for_file(config, file)? {
-            SkeletonFileResult::Surface { lines } => {
+            SkeletonFileResult::Surface { lines: display } => {
+                let lines: Vec<String> = display.iter().map(format_display_line).collect();
                 text_lines.push(format!("# {}", file.rel));
                 text_lines.extend(lines.iter().cloned());
                 files_out.push(SkeletonDoc {
@@ -198,8 +200,9 @@ pub fn run(
                     fallback: false,
                 });
             }
-            SkeletonFileResult::RawFallback { lines, warning } => {
+            SkeletonFileResult::RawFallback { lines: display, warning } => {
                 warnings.push(warning);
+                let lines: Vec<String> = display.iter().map(format_display_line).collect();
                 text_lines.push(format!("# {}", file.rel));
                 text_lines.extend(lines.iter().cloned());
                 files_out.push(SkeletonDoc {
@@ -276,6 +279,10 @@ pub fn run(
     }
 
     Ok(0)
+}
+
+fn format_display_line(line: &DisplayLine) -> String {
+    format!("L{}: {}", line.line, line.text)
 }
 
 fn has_glob_meta(input: &str) -> bool {

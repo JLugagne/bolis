@@ -9,7 +9,7 @@ watches:
   - "src/refs.rs"
   - "src/surface.rs"
 hash_mode: surface
-code_hash: sha256:622fabb1732ee393a88d6cea591796ad2beb630d6c4c9249adda52b2aa70c416
+code_hash: sha256:ec3954eefce62b9f077908fa8e26f758d5be22d47f26f31911e8f04b9a2789fc
 ---
 # Core engine
 
@@ -21,7 +21,7 @@ Deterministic filesystem scanning, YAML frontmatter parsing, Tree-sitter surface
 - `src/error.rs` — `BolisError` variants and `exit_code()` mapping (`Validation` → `1`; `Config`/`Io`/`ResourceBound`/`PathEscape` → `2`).
 - `src/fsutil.rs` — repo root discovery/canonicalization, path confinement (`resolve_existing_inside`, `resolve_write_inside`), and bounded `walk_repo` with cyclic/escaping symlink protection.
 - `src/frontmatter.rs` — parses YAML frontmatter at byte offset 0 (`parse_document`), validates `watches`/`ignore`/`hash_mode`/`code_hash`, and surgically updates only the top-level `code_hash` line (`set_code_hash`).
-- `src/surface.rs` — official Tree-sitter extraction (`extract_surface`) for `Lang`: Go, TypeScript, TSX, JavaScript (direct, deferred `export { ... }`, `export default`, and CommonJS `module.exports`/`exports.*`), Rust (including inline `pub mod` blocks), and Zig. Excludes bodies, private items, initializer values, and comments; normalizes each declaration to one line.
+- `src/surface.rs` — official Tree-sitter extraction (`extract_surface`) for `Lang`: Go, TypeScript, TSX, JavaScript (direct, deferred `export { ... }`, `export default`, and CommonJS `module.exports`/`exports.*`), Rust (including inline `pub mod` blocks), and Zig. Excludes bodies, private items, initializer values, and comments; keeps one canonical line per declaration for hashing and carries display lines with 1-based source line numbers for `skeleton`, including multiline Zig containers.
 - `src/hash.rs` — collects watched leaves (`collect_document_files`), computes flat Merkle SHA-256 hashes (`compute_document_hash`), and drives single-file skeleton extraction (`skeleton_for_file`).
 - `src/refs.rs` — scans Markdown body outside frontmatter and fenced code blocks (`check_document_references`) for relative links/images and backticked repo paths, returning 1-based `BrokenRef` items.
 - `src/git.rs` — direct `git` process helpers (`resolve_code_hash_base`, `diff_changes_from_base`, `get_blob_at`, `untracked_files`) with explicit `BaseOutcome` fallbacks when Git history is absent.

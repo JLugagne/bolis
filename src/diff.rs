@@ -524,7 +524,7 @@ fn fallback_output(
             match skeleton_for_file(config, file)? {
                 SkeletonFileResult::Surface { lines: content } => {
                     lines.push(format!("# {}", file.rel));
-                    lines.extend(content);
+                    lines.extend(content.into_iter().map(|line| line.text));
                 }
                 SkeletonFileResult::RawFallback {
                     lines: content,
@@ -532,7 +532,7 @@ fn fallback_output(
                 } => {
                     warnings.push(warning);
                     lines.push(format!("# {}", file.rel));
-                    lines.extend(content);
+                    lines.extend(content.into_iter().map(|line| line.text));
                 }
                 SkeletonFileResult::Unsupported => {
                     skipped.push(format!("{} (unsupported)", file.rel));

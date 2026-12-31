@@ -8,7 +8,7 @@ use crate::config::{Config, HashMode, is_ignored};
 use crate::error::{BolisError, Result, bound, io, validation};
 use crate::frontmatter::compile_watch_set;
 use crate::fsutil::{RepoFile, has_git_component};
-use crate::surface::{Lang, extract_surface};
+use crate::surface::{DisplayLine, Lang, extract_surface};
 
 type LeafOutcome = std::result::Result<(Option<(String, String)>, Vec<Warning>), BolisError>;
 
@@ -261,10 +261,10 @@ fn process_leaf(config: &Config, file: &RepoFile, mode: HashMode) -> LeafOutcome
 #[derive(Debug, Clone)]
 pub enum SkeletonFileResult {
     Surface {
-        lines: Vec<String>,
+        lines: Vec<DisplayLine>,
     },
     RawFallback {
-        lines: Vec<String>,
+        lines: Vec<DisplayLine>,
         warning: Warning,
     },
     Unsupported,
@@ -312,11 +312,18 @@ pub fn skeleton_for_file(config: &Config, file: &RepoFile) -> Result<SkeletonFil
                         lang.name()
                     ),
                 );
-                let lines: Vec<String> = source.lines().map(|line| line.to_string()).collect();
+                let lines: Vec<DisplayLine> = source
+                    .lines()
+                    .enumerate()
+                    .map(|(index, line)| DisplayLine {
+                        text: line.to_string(),
+                        line: index + 1,
+                    })
+                    .collect();
                 Ok(SkeletonFileResult::RawFallback { lines, warning })
             } else {
                 Ok(SkeletonFileResult::Surface {
-                    lines: surface.lines,
+                    lines: surface.display,
                 })
             }
         }

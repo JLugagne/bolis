@@ -449,6 +449,129 @@ fn internalAdd(a: i32, b: i32) i32 {
 }
 
 #[test]
+fn skeleton_reports_line_numbers_and_splits_zig_containers() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+
+    write(
+        root,
+        "zig/router.zig",
+        r#"// header comment
+pub const Router = struct {
+    host: []const u8,
+    port: u16,
+
+    pub fn init(host: []const u8) Router {
+        return .{ .host = host, .port = 0 };
+    }
+
+    pub fn feedHostBytes(self: *Router, bytes: []const u8) void {
+        _ = self;
+        _ = bytes;
+    }
+
+    pub fn pushBlocked(self: *Router) bool {
+        _ = self;
+        return false;
+    }
+};
+"#,
+    );
+    write(
+        root,
+        "go/api.go",
+        "package api\n\nfunc Exported(x int) int {\n\treturn x\n}\n",
+    );
+    write(
+        root,
+        "docs/project/zig.md",
+        "---\nwatches:\n  - \"zig/**\"\nhash_mode: surface\n---\n# Zig\n",
+    );
+
+    let out = bolis(
+        root,
+        &["skeleton", "zig/router.zig", "go/api.go", "--format", "json"],
+    );
+    assert_eq!(out.status.code(), Some(0));
+    let value = json(&out);
+    let files = value["files"].as_array().unwrap();
+    let zig_lines = files
+        .iter()
+        .find(|f| f["path"] == "zig/router.zig")
+        .unwrap()["lines"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(zig_lines[0], "L2: pub const Router = struct {", "{zig_lines:?}");
+    assert!(zig_lines.contains(&"L3:   host: []const u8"), "{zig_lines:?}");
+    assert!(zig_lines.contains(&"L4:   port: u16"), "{zig_lines:?}");
+    assert!(
+        zig_lines.contains(&"L6:   pub fn init(host: []const u8) Router"),
+        "{zig_lines:?}"
+    );
+    assert!(
+        zig_lines.contains(&"L10:   pub fn feedHostBytes(self: *Router, bytes: []const u8) void"),
+        "{zig_lines:?}"
+    );
+    assert!(
+        zig_lines.contains(&"L15:   pub fn pushBlocked(self: *Router) bool"),
+        "{zig_lines:?}"
+    );
+    assert!(zig_lines.contains(&"L19: }"), "{zig_lines:?}");
+    assert!(
+        !zig_lines.iter().any(|line| line.contains("; pub fn")),
+        "{zig_lines:?}"
+    );
+
+    let go_lines = files.iter().find(|f| f["path"] == "go/api.go").unwrap()["lines"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        go_lines,
+        vec!["L1: package api", "L3: func Exported(x int) int"],
+        "{go_lines:?}"
+    );
+
+    // Line numbers are display metadata and do not change surface hashes.
+    assert_eq!(
+        bolis(root, &["stamp", "docs/project/zig.md"]).status.code(),
+        Some(0)
+    );
+    write(
+        root,
+        "zig/router.zig",
+        r#"// moved down by comments
+
+// another comment
+pub const Router = struct {
+    host: []const u8,
+    port: u16,
+
+    pub fn init(host: []const u8) Router {
+        return .{ .host = host, .port = 0 };
+    }
+
+    pub fn feedHostBytes(self: *Router, bytes: []const u8) void {
+        _ = self;
+        _ = bytes;
+    }
+
+    pub fn pushBlocked(self: *Router) bool {
+        _ = self;
+        return false;
+    }
+};
+"#,
+    );
+    assert_eq!(bolis(root, &["check"]).status.code(), Some(0));
+}
+
+#[test]
 fn surface_parse_error_and_binary_handling() {
     let temp = TempDir::new().unwrap();
     let root = temp.path();
