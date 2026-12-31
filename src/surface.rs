@@ -1270,10 +1270,7 @@ fn extract_rust_items(container: Node, ctx: &Ctx) -> Vec<SurfaceEntry> {
                                 inner.into_iter().map(|entry| entry.canonical).collect();
                             lines.push(SurfaceEntry::single(
                                 child,
-                                finalize_line(format!(
-                                    "{header} {{ {} }}",
-                                    members.join("; ")
-                                )),
+                                finalize_line(format!("{header} {{ {} }}", members.join("; "))),
                             ));
                         }
                     } else {
@@ -1619,7 +1616,11 @@ fn render_zig_variable(node: Node, ctx: &Ctx) -> Option<SurfaceEntry> {
         if members.is_empty() {
             return Some(SurfaceEntry::single(node, canonical));
         }
-        let header = container.split(" { ").next().unwrap_or(&container).to_string();
+        let header = container
+            .split(" { ")
+            .next()
+            .unwrap_or(&container)
+            .to_string();
         let mut display = Vec::new();
         display.push(DisplayLine {
             text: format!("pub {keyword} {name} = {header} {{"),
@@ -1642,7 +1643,10 @@ fn render_zig_variable(node: Node, ctx: &Ctx) -> Option<SurfaceEntry> {
         pieces.push(":".to_string());
         pieces.extend(type_parts);
     }
-    Some(SurfaceEntry::single(node, finalize_line(join_tokens(&pieces))))
+    Some(SurfaceEntry::single(
+        node,
+        finalize_line(join_tokens(&pieces)),
+    ))
 }
 
 fn render_zig_container(node: Node, ctx: &Ctx) -> (String, Vec<(String, usize)>) {

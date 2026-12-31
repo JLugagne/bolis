@@ -490,7 +490,13 @@ pub const Router = struct {
 
     let out = bolis(
         root,
-        &["skeleton", "zig/router.zig", "go/api.go", "--format", "json"],
+        &[
+            "skeleton",
+            "zig/router.zig",
+            "go/api.go",
+            "--format",
+            "json",
+        ],
     );
     assert_eq!(out.status.code(), Some(0));
     let value = json(&out);
@@ -504,8 +510,14 @@ pub const Router = struct {
         .iter()
         .map(|v| v.as_str().unwrap())
         .collect::<Vec<_>>();
-    assert_eq!(zig_lines[0], "L2: pub const Router = struct {", "{zig_lines:?}");
-    assert!(zig_lines.contains(&"L3:   host: []const u8"), "{zig_lines:?}");
+    assert_eq!(
+        zig_lines[0], "L2: pub const Router = struct {",
+        "{zig_lines:?}"
+    );
+    assert!(
+        zig_lines.contains(&"L3:   host: []const u8"),
+        "{zig_lines:?}"
+    );
     assert!(zig_lines.contains(&"L4:   port: u16"), "{zig_lines:?}");
     assert!(
         zig_lines.contains(&"L6:   pub fn init(host: []const u8) Router"),

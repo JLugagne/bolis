@@ -200,7 +200,10 @@ pub fn run(
                     fallback: false,
                 });
             }
-            SkeletonFileResult::RawFallback { lines: display, warning } => {
+            SkeletonFileResult::RawFallback {
+                lines: display,
+                warning,
+            } => {
                 warnings.push(warning);
                 let lines: Vec<String> = display.iter().map(format_display_line).collect();
                 text_lines.push(format!("# {}", file.rel));
